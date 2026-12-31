@@ -17,11 +17,12 @@ fmt:
     go fix ./...
     go fmt ./...
 
-# Check formatting, go fix, go vet and go.mod without changing anything
+# Check formatting, go fix, go vet, golangci-lint and go.mod without changing anything
 check:
     test -z "$(gofmt -l . | tee /dev/stderr)"
     go fix -diff ./...
     go vet ./...
+    golangci-lint run
     go mod tidy -diff
 
 # Regenerate the protobuf and stringer code

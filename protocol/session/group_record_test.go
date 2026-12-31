@@ -214,7 +214,7 @@ type recordKey struct {
 }
 
 func (s *groupRecordTestSuite) assertOrder(rs ...recordKey) {
-	s.Equal(len(rs), len(s.record.states))
+	s.Len(s.record.states, len(rs))
 
 	for i, state := range s.record.states {
 		publicKey, err := state.PublicSigningKey()

@@ -1,0 +1,23 @@
+version: "2"
+
+linters:
+  # These run in addition to the default linters.
+  enable:
+    - errorlint
+    - gosec
+    - misspell
+    - nilnesserr
+    - nolintlint
+    - testifylint
+    - unconvert
+    - usetesting
+  settings:
+    gosec:
+      excludes:
+        - G115 # Integer conversions, which are mostly false positives.
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    testifylint:
+      disable:
+        - require-error # Tests may keep going after a failed error check.

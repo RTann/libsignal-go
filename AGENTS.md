@@ -16,13 +16,13 @@ The Go module is `protocol/`, not the repo root. Run every `go` command from the
 
 ## Commands
 
-`brew bundle` installs `just` and `buf`. Run `just` to list the recipes. They work from any directory in the repo:
+`brew bundle` installs `just`, `buf` and `golangci-lint`. Run `just` to list the recipes. They work from any directory in the repo:
 
 ```bash
 just test         # seconds; use while iterating
 just test-race    # over a minute, mostly ./tests; run before calling work done
 just fmt          # apply go fix and go fmt
-just check        # formatting, go fix, go vet and go.mod; changes nothing
+just check        # formatting, go fix, go vet, golangci-lint and go.mod; changes nothing
 just generate     # regenerate the protobuf and stringer code
 ```
 
@@ -65,7 +65,7 @@ Prefer the best current approach over what the repo already does. Older code and
 ## Rules for protocol and crypto code
 
 - **Match upstream.** Check behavior against the libsignal source or the [Signal specs](https://signal.org/docs/), and link the source in the PR. Tests that only talk to this library can't catch an incompatibility, so use known test vectors where they exist.
-- **Check every error.** `go vet` does not catch an `err` that is assigned and then overwritten. A dropped error here can make a failed decryption look like a success.
+- **Check every error.** `golangci-lint` catches most dropped errors, but not one assigned to `_`. A dropped error here can make a failed decryption look like a success.
 - **Test the failure path.** Cover bad MACs, bad signatures, duplicate messages and untrusted identities, not only the round trip.
 - **Compare secrets and MACs in constant time**, with `hmac.Equal` or `crypto/subtle`.
 - **Never log private keys, shared secrets, message keys or plaintext.**
