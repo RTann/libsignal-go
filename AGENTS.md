@@ -36,6 +36,8 @@ Never edit these by hand:
 
 ## Go Style
 
+Follow the [Google Go Style Guide](https://google.github.io/styleguide/go/), including its decisions and best practices. Where this section differs, this section wins.
+
 Write Go for the version in `go.mod`, using its current syntax and standard library. Run `go fix ./...` on finished work: it applies most of the syntax updates. When unsure whether an API exists, check `go doc`.
 
 Prefer the best current approach over what the repo already does. Older code and tooling here are not a precedent.
@@ -49,7 +51,7 @@ Prefer the best current approach over what the repo already does. Older code and
 
 **Tests**
 
-- Use `testify`: `require` when the test can't continue, `assert` otherwise. Name table cases with `t.Run`.
+- Use `testify`, an exception to the Google guide: `require` when the test can't continue, `assert` otherwise. Name table cases with `t.Run`.
 - `t.Context()`, not `context.Background()`. `t.Cleanup` and `t.TempDir`, not manual teardown.
 - `testing/synctest` for goroutines, timers and timeouts. Never `time.Sleep` to wait for something.
 - `net/http/httptest` for HTTP clients and handlers. Never call a real server.
