@@ -357,6 +357,7 @@ func TestChainJumpOverLimit_Self(t *testing.T) {
 
 	a2SignedPreKeyPublic := a2SignedPreKeyPair.PublicKey().Bytes()
 	a2SignedPreKeySignature, err := a2Store.IdentityStore().KeyPair(ctx).PrivateKey().Sign(random, a2SignedPreKeyPublic)
+	require.NoError(t, err)
 
 	preKeyID := prekey.ID(31337)
 	signedPreKeyID := prekey.ID(22)
