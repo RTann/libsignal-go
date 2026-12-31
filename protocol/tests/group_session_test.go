@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 	mathrand "math/rand"
-	"sort"
+	"slices"
 	"testing"
 	"unicode/utf8"
 
@@ -20,6 +20,8 @@ import (
 )
 
 func TestGroupNoSendSession(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -38,6 +40,8 @@ func TestGroupNoSendSession(t *testing.T) {
 }
 
 func TestGroupNoRecvSession(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -67,6 +71,8 @@ func TestGroupNoRecvSession(t *testing.T) {
 }
 
 func TestGroupBasic(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -105,6 +111,8 @@ func TestGroupBasic(t *testing.T) {
 }
 
 func TestGroupLargeMessages(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -145,6 +153,8 @@ func TestGroupLargeMessages(t *testing.T) {
 }
 
 func TestGroupBasicRatchet(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -200,6 +210,8 @@ func TestGroupBasicRatchet(t *testing.T) {
 }
 
 func TestGroupLateJoin(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -244,6 +256,8 @@ func TestGroupLateJoin(t *testing.T) {
 }
 
 func TestGroupOutOfOrder(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -288,9 +302,7 @@ func TestGroupOutOfOrder(t *testing.T) {
 		assert.NoError(t, err)
 		plaintexts = append(plaintexts, plaintext)
 	}
-	sort.Slice(plaintexts, func(i, j int) bool {
-		return bytes.Compare(plaintexts[i], plaintexts[j]) < 0
-	})
+	slices.SortFunc(plaintexts, bytes.Compare)
 
 	for i, plaintext := range plaintexts {
 		assert.True(t, utf8.Valid(plaintext))
@@ -300,6 +312,8 @@ func TestGroupOutOfOrder(t *testing.T) {
 }
 
 func TestGroupTooFarInFuture(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -340,6 +354,8 @@ func TestGroupTooFarInFuture(t *testing.T) {
 }
 
 func TestGroupMessageKeyLimit(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,

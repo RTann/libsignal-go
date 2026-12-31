@@ -60,7 +60,7 @@ func ErrUntrustedIdentity(remoteAddress address.Address) error {
 }
 
 func IsErrUntrustedIdentity(e error) bool {
-	_, ok := e.(errUntrustedIdentity)
+	_, ok := errors.AsType[errUntrustedIdentity](e)
 	return ok
 }
 

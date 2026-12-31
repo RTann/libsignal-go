@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"context"
 	"crypto/rand"
 	"fmt"
 	mathrand "math/rand"
@@ -19,12 +18,11 @@ import (
 	"github.com/RTann/libsignal-go/protocol/session"
 )
 
-var (
-	ctx    = context.Background()
-	random = rand.Reader
-)
+var random = rand.Reader
 
 func TestPreKey(t *testing.T) {
+	ctx := t.Context()
+
 	aliceAddress := address.Address{
 		Name:     "+14151111111",
 		DeviceID: address.DeviceID(1),
@@ -181,6 +179,8 @@ func TestPreKey(t *testing.T) {
 }
 
 func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
+	ctx := t.Context()
+
 	alicePlaintext := []byte("It's rabbit season")
 	aliceMessage, err := aliceSession.EncryptMessage(ctx, alicePlaintext)
 	assert.NoError(t, err)
@@ -267,6 +267,8 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 }
 
 func TestChainJumpOverLimit_Remote(t *testing.T) {
+	ctx := t.Context()
+
 	aliceAddress := address.Address{
 		Name:     "+14151111111",
 		DeviceID: 1,
@@ -334,6 +336,8 @@ func TestChainJumpOverLimit_Remote(t *testing.T) {
 }
 
 func TestChainJumpOverLimit_Self(t *testing.T) {
+	ctx := t.Context()
+
 	a1Address := address.Address{
 		Name:     "+14151111111",
 		DeviceID: 1,
@@ -403,6 +407,8 @@ func TestChainJumpOverLimit_Self(t *testing.T) {
 }
 
 func TestBadSignedPreKeySignature(t *testing.T) {
+	ctx := t.Context()
+
 	bobAddress := address.Address{
 		Name:     "+14151111112",
 		DeviceID: 1,
@@ -457,6 +463,8 @@ func TestBadSignedPreKeySignature(t *testing.T) {
 }
 
 func TestRepeatBundleMessage(t *testing.T) {
+	ctx := t.Context()
+
 	aliceAddress := address.Address{
 		Name:     "+14151111111",
 		DeviceID: 1,
@@ -559,6 +567,8 @@ func TestRepeatBundleMessage(t *testing.T) {
 }
 
 func TestOptionalOneTimePreKey(t *testing.T) {
+	ctx := t.Context()
+
 	aliceAddress := address.Address{
 		Name:     "+14151111111",
 		DeviceID: 1,
@@ -629,6 +639,8 @@ func TestOptionalOneTimePreKey(t *testing.T) {
 }
 
 func TestBasicSessionV3(t *testing.T) {
+	ctx := t.Context()
+
 	aliceRecord, bobRecord := testInitRecordsV3(t, random)
 
 	aliceAddress := address.Address{
