@@ -38,6 +38,8 @@ Never edit these by hand:
 
 Write Go for the version in `go.mod`, using its current syntax and standard library. Run `go fix ./...` on finished work: it applies most of the syntax updates. When unsure whether an API exists, check `go doc`.
 
+Prefer the best current approach over what the repo already does. Older code and tooling here are not a precedent.
+
 **Language and library**
 
 - `any`, not `interface{}`. `for range n`, not a three-clause counter. `new(expr)`, not a pointer helper.
