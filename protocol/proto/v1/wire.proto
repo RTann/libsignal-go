@@ -7,7 +7,7 @@ syntax = "proto2";
 
 package signal.proto.wire;
 
-option go_package = "/v1";
+option go_package = "github.com/RTann/libsignal-go/protocol/generated/v1";
 
 message SignalMessage {
   optional bytes  ratchet_key      = 1;

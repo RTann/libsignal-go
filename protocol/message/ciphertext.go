@@ -1,7 +1,7 @@
 // Package message defines protocol messages.
 package message
 
-//go:generate stringer -type=CiphertextType
+//go:generate go tool stringer -type=CiphertextType
 
 // CiphertextType represents a protocol message type.
 type CiphertextType int

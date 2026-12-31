@@ -7,7 +7,7 @@ syntax = "proto2";
 
 package signal.proto.sealed_sender;
 
-option go_package = "/v1";
+option go_package = "github.com/RTann/libsignal-go/protocol/generated/v1";
 
 message ServerCertificate {
   message Certificate {

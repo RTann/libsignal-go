@@ -1,0 +1,2 @@
+brew "buf"
+brew "just"
