@@ -13,7 +13,6 @@ import (
 
 	"github.com/RTann/libsignal-go/protocol/address"
 	"github.com/RTann/libsignal-go/protocol/curve"
-	"github.com/RTann/libsignal-go/protocol/internal/pointer"
 	"github.com/RTann/libsignal-go/protocol/message"
 	"github.com/RTann/libsignal-go/protocol/perrors"
 	"github.com/RTann/libsignal-go/protocol/prekey"
@@ -53,7 +52,7 @@ func TestPreKey(t *testing.T) {
 	bobPreKeyBundle := &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -134,7 +133,7 @@ func TestPreKey(t *testing.T) {
 	bobPreKeyBundle = &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID + 1),
+		PreKeyID:              new(preKeyID + 1),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID + 1,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -170,7 +169,7 @@ func TestPreKey(t *testing.T) {
 	bobPreKeyBundle = &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -200,7 +199,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 	assert.True(t, utf8.Valid(msg))
 	assert.Equal(t, bobPlaintext, msg)
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alicePlaintext := []byte(fmt.Sprintf("A->B message %d", i))
 		aliceMessage, err := aliceSession.EncryptMessage(ctx, alicePlaintext)
 		assert.NoError(t, err)
@@ -211,7 +210,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 		assert.Equal(t, alicePlaintext, msg)
 	}
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		bobPlaintext := []byte(fmt.Sprintf("B->A message %d", i))
 		bobMessage, err := bobSession.EncryptMessage(ctx, bobPlaintext)
 		assert.NoError(t, err)
@@ -227,7 +226,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 		ciphertext message.Ciphertext
 	}
 	aliceOOOMessages := make([]msgPair, 0, 10)
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alicePlaintext := []byte(fmt.Sprintf("A->B OOO message %d", i))
 		aliceMessage, err := aliceSession.EncryptMessage(ctx, alicePlaintext)
 		assert.NoError(t, err)
@@ -237,7 +236,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 		})
 	}
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alicePlaintext := []byte(fmt.Sprintf("A->B post-OOO message %d", i))
 		aliceMessage, err := aliceSession.EncryptMessage(ctx, alicePlaintext)
 		assert.NoError(t, err)
@@ -248,7 +247,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 		assert.Equal(t, alicePlaintext, msg)
 	}
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		bobPlaintext := []byte(fmt.Sprintf("B->A post-OOO message %d", i))
 		bobMessage, err := bobSession.EncryptMessage(ctx, bobPlaintext)
 		assert.NoError(t, err)
@@ -295,7 +294,7 @@ func TestChainJumpOverLimit_Remote(t *testing.T) {
 	bobPreKeyBundle := &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -314,7 +313,7 @@ func TestChainJumpOverLimit_Remote(t *testing.T) {
 	assert.NoError(t, bobStore.SignedPreKeyStore().Store(ctx, signedPreKeyID, prekey.NewSigned(signedPreKeyID, 42, bobSignedPreKeyPair, bobSignedPreKeySignature)))
 
 	msg := []byte("Yet another message for you")
-	for i := 0; i < session.MaxJumps+1; i++ {
+	for range session.MaxJumps + 1 {
 		_, err := aliceSession.EncryptMessage(ctx, msg)
 		assert.NoError(t, err)
 	}
@@ -361,7 +360,7 @@ func TestChainJumpOverLimit_Self(t *testing.T) {
 	a2PreKeyBundle := &prekey.Bundle{
 		RegistrationID:        a2Store.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          a2PreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    a2SignedPreKeyPair.PublicKey(),
@@ -380,7 +379,7 @@ func TestChainJumpOverLimit_Self(t *testing.T) {
 	assert.NoError(t, a2Store.SignedPreKeyStore().Store(ctx, signedPreKeyID, prekey.NewSigned(signedPreKeyID, 42, a2SignedPreKeyPair, a2SignedPreKeySignature)))
 
 	msg := []byte("Yet another message for yourself")
-	for i := 0; i < session.MaxJumps+1; i++ {
+	for range session.MaxJumps + 1 {
 		_, err := a1Session.EncryptMessage(ctx, msg)
 		assert.NoError(t, err)
 	}
@@ -433,7 +432,7 @@ func TestBadSignedPreKeySignature(t *testing.T) {
 	bobPreKeyBundle := &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -485,7 +484,7 @@ func TestRepeatBundleMessage(t *testing.T) {
 	bobPreKeyBundle := &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),

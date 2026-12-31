@@ -220,7 +220,7 @@ func TestGroupLateJoin(t *testing.T) {
 	recvDistributionMsg, err := message.NewSenderKeyDistributionFromBytes(sentDistributionMsg.Bytes())
 	assert.NoError(t, err)
 
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		msg := fmt.Sprintf("nefarious plotting %d/100", i)
 		_, err := aliceSession.EncryptMessage(ctx, random, []byte(msg))
 		assert.NoError(t, err)
@@ -327,7 +327,7 @@ func TestGroupTooFarInFuture(t *testing.T) {
 	err = bobSession.ProcessSenderKeyDistribution(ctx, recvDistributionMsg)
 	assert.NoError(t, err)
 
-	for i := 0; i < session.MaxJumps+1; i++ {
+	for i := range session.MaxJumps + 1 {
 		_, err = aliceSession.EncryptMessage(ctx, random, []byte(fmt.Sprintf("nefarious plotting %d", i)))
 		assert.NoError(t, err)
 	}
@@ -369,7 +369,7 @@ func TestGroupMessageKeyLimit(t *testing.T) {
 
 	ciphertexts := make([]*message.SenderKey, 0, 2010)
 	msg := []byte("too many messages")
-	for i := 0; i < 2010; i++ {
+	for range 2010 {
 		ciphertext, err := aliceSession.EncryptMessage(ctx, random, msg)
 		assert.NoError(t, err)
 		ciphertexts = append(ciphertexts, ciphertext)

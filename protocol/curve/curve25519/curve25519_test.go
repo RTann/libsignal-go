@@ -54,7 +54,7 @@ func TestAgreement(t *testing.T) {
 }
 
 func TestAgreement_Random(t *testing.T) {
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		aliceKey, err := GeneratePrivateKey(rand.Reader)
 		require.NoError(t, err)
 		bobKey, err := GeneratePrivateKey(rand.Reader)
@@ -114,7 +114,7 @@ func TestVerifySignature(t *testing.T) {
 
 func TestVerifySignature_Random(t *testing.T) {
 	message := make([]byte, 64)
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		_, err := io.ReadFull(rand.Reader, message)
 		require.NoError(t, err)
 		key, err := GeneratePrivateKey(rand.Reader)
