@@ -7,7 +7,7 @@ syntax = "proto2";
 
 package signal.proto.fingerprint;
 
-option go_package = "/v1";
+option go_package = "github.com/RTann/libsignal-go/protocol/generated/v1";
 
 message LogicalFingerprint {
   optional bytes content = 1;

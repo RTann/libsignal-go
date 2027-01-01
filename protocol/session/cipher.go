@@ -180,6 +180,9 @@ func (s *Session) decryptSignal(ctx context.Context, random io.Reader, ciphertex
 	}
 
 	plaintext, err := s.decryptMessage(random, record, ciphertext.Type(), ciphertext)
+	if err != nil {
+		return nil, err
+	}
 
 	if record.State() == nil {
 		return nil, errors.New("successfully decrypted; must have a current state")
@@ -211,12 +214,6 @@ func (s *Session) decryptSignal(ctx context.Context, random io.Reader, ciphertex
 	return plaintext, nil
 }
 
-type updatedState struct {
-	idx       int
-	state     *State
-	plaintext []byte
-}
-
 func (s *Session) decryptMessage(random io.Reader, record *Record, typ message.CiphertextType, ciphertext *message.Signal) ([]byte, error) {
 	if record.State() != nil {
 		currentState := record.State().Clone()
@@ -237,28 +234,17 @@ func (s *Session) decryptMessage(random io.Reader, record *Record, typ message.C
 		return nil, err
 	}
 
-	var state *updatedState
-
 	for i, previous := range previousStates {
 		plaintext, err := s.decryptMessageSession(random, previous, ciphertext)
 		switch {
 		case errors.Is(err, nil):
 			glog.Infof("decrypted %v message from %v with PREVIOUS session state", typ, s.RemoteAddress)
-			state = &updatedState{
-				idx:       i,
-				state:     previous,
-				plaintext: plaintext,
-			}
-			break
+			record.PromoteOldState(i, previous)
+			return plaintext, nil
 		case errors.Is(err, perrors.ErrDuplicateMessage):
 			return nil, err
 		default:
 		}
-	}
-
-	if state != nil {
-		record.PromoteOldState(state.idx, state.state)
-		return state.plaintext, nil
 	}
 
 	if record.State() != nil {

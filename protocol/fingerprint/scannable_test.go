@@ -28,11 +28,11 @@ func TestScannable(t *testing.T) {
 
 	var expected strings.Builder
 	expected.WriteString("080212220a20")
-	for i := 0; i < 32; i++ {
+	for range 32 {
 		expected.WriteString("12")
 	}
 	expected.WriteString("1a220a20")
-	for i := 0; i < 32; i++ {
+	for range 32 {
 		expected.WriteString("ba")
 	}
 

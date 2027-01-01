@@ -1,11 +1,9 @@
 package ratchet
 
 import (
+	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/sha256"
-	"io"
-
-	"golang.org/x/crypto/hkdf"
 
 	"github.com/RTann/libsignal-go/protocol/curve"
 	"github.com/RTann/libsignal-go/protocol/perrors"
@@ -61,10 +59,8 @@ func NewMessageKeys(cipherKey, macKey, iv []byte, counter uint32) (MessageKeys, 
 //
 // The input material is used as the secret for HKDF.
 func DeriveMessageKeys(inputKeyMaterial []byte, counter uint32) (MessageKeys, error) {
-	kdf := hkdf.New(sha256.New, inputKeyMaterial, nil, []byte(messageKeysInfo))
 	// 32 + 32 + 16 = 80
-	outputKeyMaterial := make([]byte, 80)
-	_, err := io.ReadFull(kdf, outputKeyMaterial)
+	outputKeyMaterial, err := hkdf.Key(sha256.New, inputKeyMaterial, nil, messageKeysInfo, 80)
 	if err != nil {
 		return MessageKeys{}, err
 	}
@@ -181,9 +177,7 @@ func (r RootKey) CreateChain(ourRatchetKey curve.PrivateKey, theirRatchetKey cur
 		return RootKey{}, ChainKey{}, err
 	}
 
-	derivedSecret := make([]byte, 64)
-	kdf := hkdf.New(sha256.New, sharedSecret, r.key, []byte(rootInfo))
-	_, err = io.ReadFull(kdf, derivedSecret)
+	derivedSecret, err := hkdf.Key(sha256.New, sharedSecret, r.key, rootInfo, 64)
 	if err != nil {
 		return RootKey{}, ChainKey{}, err
 	}

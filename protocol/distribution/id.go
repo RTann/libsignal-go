@@ -1,7 +1,7 @@
 // Package distribution defines a group distribution ID.
 package distribution
 
-import "github.com/google/uuid"
+import "uuid"
 
 type ID struct {
 	id uuid.UUID
@@ -27,14 +27,7 @@ func Parse(id string) (ID, error) {
 }
 
 func ParseBytes(id []byte) (ID, error) {
-	distributionID, err := uuid.ParseBytes(id)
-	if err != nil {
-		return ID{}, err
-	}
-
-	return ID{
-		id: distributionID,
-	}, nil
+	return Parse(string(id))
 }
 
 func (i ID) String() string {

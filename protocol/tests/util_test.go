@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/RTann/libsignal-go/protocol/address"
 	"github.com/RTann/libsignal-go/protocol/curve"
 	"github.com/RTann/libsignal-go/protocol/identity"
 	"github.com/RTann/libsignal-go/protocol/protocol"
@@ -20,6 +21,22 @@ func testInMemProtocolStore(t *testing.T, random io.Reader) protocol.Store {
 	registrationID := uint32(5)
 
 	return protocol.NewInMemStore(identityKeyPair, registrationID)
+}
+
+// testSession returns a session with the remote address, backed by a new store holding the record.
+func testSession(t *testing.T, remote address.Address, record *session.Record) *session.Session {
+	t.Helper()
+
+	store := testInMemProtocolStore(t, random)
+	require.NoError(t, store.SessionStore().Store(t.Context(), remote, record))
+
+	return &session.Session{
+		RemoteAddress:     remote,
+		SessionStore:      store.SessionStore(),
+		PreKeyStore:       store.PreKeyStore(),
+		SignedPreKeyStore: store.SignedPreKeyStore(),
+		IdentityKeyStore:  store.IdentityStore(),
+	}
 }
 
 func testInitRecordsV3(t *testing.T, random io.Reader) (*session.Record, *session.Record) {

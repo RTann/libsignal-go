@@ -46,14 +46,7 @@ func (i *inMemStore) Store(_ context.Context, address address.Address, identity 
 }
 
 func (i *inMemStore) Clear() error {
-	tmp := i.knownKeys
-	i.knownKeys = make(map[address.Address]Key)
-
-	go func() {
-		for k := range tmp {
-			delete(tmp, k)
-		}
-	}()
+	clear(i.knownKeys)
 
 	return nil
 }

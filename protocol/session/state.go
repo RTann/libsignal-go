@@ -9,7 +9,6 @@ import (
 	"github.com/RTann/libsignal-go/protocol/curve"
 	v1 "github.com/RTann/libsignal-go/protocol/generated/v1"
 	"github.com/RTann/libsignal-go/protocol/identity"
-	"github.com/RTann/libsignal-go/protocol/internal/pointer"
 	"github.com/RTann/libsignal-go/protocol/prekey"
 	"github.com/RTann/libsignal-go/protocol/ratchet"
 )
@@ -338,7 +337,7 @@ func (s *State) UnacknowledgedPreKeyMessages() (*UnacknowledgedPreKeyMessageItem
 	}
 
 	if preKeyID := pendingPreKey.GetPreKeyId(); preKeyID != 0 {
-		u.preKeyID = pointer.To(prekey.ID(preKeyID))
+		u.preKeyID = new(prekey.ID(preKeyID))
 	}
 
 	return u, nil

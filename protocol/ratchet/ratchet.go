@@ -3,10 +3,8 @@
 package ratchet
 
 import (
+	"crypto/hkdf"
 	"crypto/sha256"
-	"io"
-
-	"golang.org/x/crypto/hkdf"
 )
 
 const initRootInfo = "WhisperText"
@@ -14,9 +12,7 @@ const initRootInfo = "WhisperText"
 // DeriveKeys derives a root key and chain key based on the secret input
 // for the root KDF chain.
 func DeriveKeys(secretInput []byte) (RootKey, ChainKey, error) {
-	secrets := make([]byte, 64)
-	kdf := hkdf.New(sha256.New, secretInput, nil, []byte(initRootInfo))
-	_, err := io.ReadFull(kdf, secrets)
+	secrets, err := hkdf.Key(sha256.New, secretInput, nil, initRootInfo, 64)
 	if err != nil {
 		return RootKey{}, ChainKey{}, err
 	}

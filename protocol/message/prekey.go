@@ -10,7 +10,6 @@ import (
 	"github.com/RTann/libsignal-go/protocol/curve"
 	v1 "github.com/RTann/libsignal-go/protocol/generated/v1"
 	"github.com/RTann/libsignal-go/protocol/identity"
-	"github.com/RTann/libsignal-go/protocol/internal/pointer"
 	"github.com/RTann/libsignal-go/protocol/prekey"
 )
 
@@ -101,7 +100,7 @@ func NewPreKeyFromBytes(bytes []byte) (Ciphertext, error) {
 
 	var preKeyID *prekey.ID
 	if message.PreKeyId != nil {
-		preKeyID = pointer.To(prekey.ID(message.GetPreKeyId()))
+		preKeyID = new(prekey.ID(message.GetPreKeyId()))
 	}
 
 	return &PreKey{

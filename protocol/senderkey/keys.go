@@ -3,11 +3,9 @@
 package senderkey
 
 import (
+	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/sha256"
-	"io"
-
-	"golang.org/x/crypto/hkdf"
 )
 
 const (
@@ -30,9 +28,7 @@ type MessageKey struct {
 
 func DeriveMessageKey(seed []byte, iteration uint32) (MessageKey, error) {
 	// 16 + 32 = 48
-	derived := make([]byte, 48)
-	kdf := hkdf.New(sha256.New, seed, nil, []byte(info))
-	_, err := io.ReadFull(kdf, derived)
+	derived, err := hkdf.Key(sha256.New, seed, nil, info, 48)
 	if err != nil {
 		return MessageKey{}, err
 	}

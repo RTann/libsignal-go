@@ -6,13 +6,9 @@ updates:
       interval: 'weekly'
       day: 'wednesday'
     open-pull-requests-limit: 3
-    reviewers:
-      - 'RTann'
   - package-ecosystem: 'gomod'
     directory: '/protocol/'
     schedule:
       interval: 'weekly'
       day: 'wednesday'
     open-pull-requests-limit: 3
-    reviewers:
-      - 'RTann'

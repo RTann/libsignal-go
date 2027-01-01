@@ -7,7 +7,7 @@ syntax = "proto3";
 
 package signal.proto.storage;
 
-option go_package = "/v1";
+option go_package = "github.com/RTann/libsignal-go/protocol/generated/v1";
 
 message SessionStructure {
   message Chain {

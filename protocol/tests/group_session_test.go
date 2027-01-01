@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 	mathrand "math/rand"
-	"sort"
+	"slices"
 	"testing"
 	"unicode/utf8"
 
@@ -20,6 +20,8 @@ import (
 )
 
 func TestGroupNoSendSession(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -38,6 +40,8 @@ func TestGroupNoSendSession(t *testing.T) {
 }
 
 func TestGroupNoRecvSession(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -67,6 +71,8 @@ func TestGroupNoRecvSession(t *testing.T) {
 }
 
 func TestGroupBasic(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -105,6 +111,8 @@ func TestGroupBasic(t *testing.T) {
 }
 
 func TestGroupLargeMessages(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -145,6 +153,8 @@ func TestGroupLargeMessages(t *testing.T) {
 }
 
 func TestGroupBasicRatchet(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -200,6 +210,8 @@ func TestGroupBasicRatchet(t *testing.T) {
 }
 
 func TestGroupLateJoin(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -220,7 +232,7 @@ func TestGroupLateJoin(t *testing.T) {
 	recvDistributionMsg, err := message.NewSenderKeyDistributionFromBytes(sentDistributionMsg.Bytes())
 	assert.NoError(t, err)
 
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		msg := fmt.Sprintf("nefarious plotting %d/100", i)
 		_, err := aliceSession.EncryptMessage(ctx, random, []byte(msg))
 		assert.NoError(t, err)
@@ -244,6 +256,8 @@ func TestGroupLateJoin(t *testing.T) {
 }
 
 func TestGroupOutOfOrder(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -288,9 +302,7 @@ func TestGroupOutOfOrder(t *testing.T) {
 		assert.NoError(t, err)
 		plaintexts = append(plaintexts, plaintext)
 	}
-	sort.Slice(plaintexts, func(i, j int) bool {
-		return bytes.Compare(plaintexts[i], plaintexts[j]) < 0
-	})
+	slices.SortFunc(plaintexts, bytes.Compare)
 
 	for i, plaintext := range plaintexts {
 		assert.True(t, utf8.Valid(plaintext))
@@ -300,6 +312,8 @@ func TestGroupOutOfOrder(t *testing.T) {
 }
 
 func TestGroupTooFarInFuture(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -327,7 +341,7 @@ func TestGroupTooFarInFuture(t *testing.T) {
 	err = bobSession.ProcessSenderKeyDistribution(ctx, recvDistributionMsg)
 	assert.NoError(t, err)
 
-	for i := 0; i < session.MaxJumps+1; i++ {
+	for i := range session.MaxJumps + 1 {
 		_, err = aliceSession.EncryptMessage(ctx, random, []byte(fmt.Sprintf("nefarious plotting %d", i)))
 		assert.NoError(t, err)
 	}
@@ -340,6 +354,8 @@ func TestGroupTooFarInFuture(t *testing.T) {
 }
 
 func TestGroupMessageKeyLimit(t *testing.T) {
+	ctx := t.Context()
+
 	senderAddress := address.Address{
 		Name:     "+14159999111",
 		DeviceID: 1,
@@ -369,7 +385,7 @@ func TestGroupMessageKeyLimit(t *testing.T) {
 
 	ciphertexts := make([]*message.SenderKey, 0, 2010)
 	msg := []byte("too many messages")
-	for i := 0; i < 2010; i++ {
+	for range 2010 {
 		ciphertext, err := aliceSession.EncryptMessage(ctx, random, msg)
 		assert.NoError(t, err)
 		ciphertexts = append(ciphertexts, ciphertext)

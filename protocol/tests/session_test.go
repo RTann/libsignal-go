@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"context"
 	"crypto/rand"
 	"fmt"
 	mathrand "math/rand"
@@ -13,19 +12,17 @@ import (
 
 	"github.com/RTann/libsignal-go/protocol/address"
 	"github.com/RTann/libsignal-go/protocol/curve"
-	"github.com/RTann/libsignal-go/protocol/internal/pointer"
 	"github.com/RTann/libsignal-go/protocol/message"
 	"github.com/RTann/libsignal-go/protocol/perrors"
 	"github.com/RTann/libsignal-go/protocol/prekey"
 	"github.com/RTann/libsignal-go/protocol/session"
 )
 
-var (
-	ctx    = context.Background()
-	random = rand.Reader
-)
+var random = rand.Reader
 
 func TestPreKey(t *testing.T) {
+	ctx := t.Context()
+
 	aliceAddress := address.Address{
 		Name:     "+14151111111",
 		DeviceID: address.DeviceID(1),
@@ -53,7 +50,7 @@ func TestPreKey(t *testing.T) {
 	bobPreKeyBundle := &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -134,7 +131,7 @@ func TestPreKey(t *testing.T) {
 	bobPreKeyBundle = &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID + 1),
+		PreKeyID:              new(preKeyID + 1),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID + 1,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -170,7 +167,7 @@ func TestPreKey(t *testing.T) {
 	bobPreKeyBundle = &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -182,6 +179,8 @@ func TestPreKey(t *testing.T) {
 }
 
 func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
+	ctx := t.Context()
+
 	alicePlaintext := []byte("It's rabbit season")
 	aliceMessage, err := aliceSession.EncryptMessage(ctx, alicePlaintext)
 	assert.NoError(t, err)
@@ -200,7 +199,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 	assert.True(t, utf8.Valid(msg))
 	assert.Equal(t, bobPlaintext, msg)
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alicePlaintext := []byte(fmt.Sprintf("A->B message %d", i))
 		aliceMessage, err := aliceSession.EncryptMessage(ctx, alicePlaintext)
 		assert.NoError(t, err)
@@ -211,7 +210,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 		assert.Equal(t, alicePlaintext, msg)
 	}
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		bobPlaintext := []byte(fmt.Sprintf("B->A message %d", i))
 		bobMessage, err := bobSession.EncryptMessage(ctx, bobPlaintext)
 		assert.NoError(t, err)
@@ -227,7 +226,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 		ciphertext message.Ciphertext
 	}
 	aliceOOOMessages := make([]msgPair, 0, 10)
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alicePlaintext := []byte(fmt.Sprintf("A->B OOO message %d", i))
 		aliceMessage, err := aliceSession.EncryptMessage(ctx, alicePlaintext)
 		assert.NoError(t, err)
@@ -237,7 +236,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 		})
 	}
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alicePlaintext := []byte(fmt.Sprintf("A->B post-OOO message %d", i))
 		aliceMessage, err := aliceSession.EncryptMessage(ctx, alicePlaintext)
 		assert.NoError(t, err)
@@ -248,7 +247,7 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 		assert.Equal(t, alicePlaintext, msg)
 	}
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		bobPlaintext := []byte(fmt.Sprintf("B->A post-OOO message %d", i))
 		bobMessage, err := bobSession.EncryptMessage(ctx, bobPlaintext)
 		assert.NoError(t, err)
@@ -268,6 +267,8 @@ func testInteraction(t *testing.T, aliceSession, bobSession *session.Session) {
 }
 
 func TestChainJumpOverLimit_Remote(t *testing.T) {
+	ctx := t.Context()
+
 	aliceAddress := address.Address{
 		Name:     "+14151111111",
 		DeviceID: 1,
@@ -295,7 +296,7 @@ func TestChainJumpOverLimit_Remote(t *testing.T) {
 	bobPreKeyBundle := &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -314,7 +315,7 @@ func TestChainJumpOverLimit_Remote(t *testing.T) {
 	assert.NoError(t, bobStore.SignedPreKeyStore().Store(ctx, signedPreKeyID, prekey.NewSigned(signedPreKeyID, 42, bobSignedPreKeyPair, bobSignedPreKeySignature)))
 
 	msg := []byte("Yet another message for you")
-	for i := 0; i < session.MaxJumps+1; i++ {
+	for range session.MaxJumps + 1 {
 		_, err := aliceSession.EncryptMessage(ctx, msg)
 		assert.NoError(t, err)
 	}
@@ -335,6 +336,8 @@ func TestChainJumpOverLimit_Remote(t *testing.T) {
 }
 
 func TestChainJumpOverLimit_Self(t *testing.T) {
+	ctx := t.Context()
+
 	a1Address := address.Address{
 		Name:     "+14151111111",
 		DeviceID: 1,
@@ -354,6 +357,7 @@ func TestChainJumpOverLimit_Self(t *testing.T) {
 
 	a2SignedPreKeyPublic := a2SignedPreKeyPair.PublicKey().Bytes()
 	a2SignedPreKeySignature, err := a2Store.IdentityStore().KeyPair(ctx).PrivateKey().Sign(random, a2SignedPreKeyPublic)
+	require.NoError(t, err)
 
 	preKeyID := prekey.ID(31337)
 	signedPreKeyID := prekey.ID(22)
@@ -361,7 +365,7 @@ func TestChainJumpOverLimit_Self(t *testing.T) {
 	a2PreKeyBundle := &prekey.Bundle{
 		RegistrationID:        a2Store.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          a2PreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    a2SignedPreKeyPair.PublicKey(),
@@ -380,7 +384,7 @@ func TestChainJumpOverLimit_Self(t *testing.T) {
 	assert.NoError(t, a2Store.SignedPreKeyStore().Store(ctx, signedPreKeyID, prekey.NewSigned(signedPreKeyID, 42, a2SignedPreKeyPair, a2SignedPreKeySignature)))
 
 	msg := []byte("Yet another message for yourself")
-	for i := 0; i < session.MaxJumps+1; i++ {
+	for range session.MaxJumps + 1 {
 		_, err := a1Session.EncryptMessage(ctx, msg)
 		assert.NoError(t, err)
 	}
@@ -404,6 +408,8 @@ func TestChainJumpOverLimit_Self(t *testing.T) {
 }
 
 func TestBadSignedPreKeySignature(t *testing.T) {
+	ctx := t.Context()
+
 	bobAddress := address.Address{
 		Name:     "+14151111112",
 		DeviceID: 1,
@@ -433,7 +439,7 @@ func TestBadSignedPreKeySignature(t *testing.T) {
 	bobPreKeyBundle := &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -458,6 +464,8 @@ func TestBadSignedPreKeySignature(t *testing.T) {
 }
 
 func TestRepeatBundleMessage(t *testing.T) {
+	ctx := t.Context()
+
 	aliceAddress := address.Address{
 		Name:     "+14151111111",
 		DeviceID: 1,
@@ -485,7 +493,7 @@ func TestRepeatBundleMessage(t *testing.T) {
 	bobPreKeyBundle := &prekey.Bundle{
 		RegistrationID:        bobStore.IdentityStore().LocalRegistrationID(ctx),
 		DeviceID:              1,
-		PreKeyID:              pointer.To(preKeyID),
+		PreKeyID:              new(preKeyID),
 		PreKeyPublic:          bobPreKeyPair.PublicKey(),
 		SignedPreKeyID:        signedPreKeyID,
 		SignedPreKeyPublic:    bobSignedPreKeyPair.PublicKey(),
@@ -560,6 +568,8 @@ func TestRepeatBundleMessage(t *testing.T) {
 }
 
 func TestOptionalOneTimePreKey(t *testing.T) {
+	ctx := t.Context()
+
 	aliceAddress := address.Address{
 		Name:     "+14151111111",
 		DeviceID: 1,
@@ -630,6 +640,8 @@ func TestOptionalOneTimePreKey(t *testing.T) {
 }
 
 func TestBasicSessionV3(t *testing.T) {
+	ctx := t.Context()
+
 	aliceRecord, bobRecord := testInitRecordsV3(t, random)
 
 	aliceAddress := address.Address{

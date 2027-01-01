@@ -7,7 +7,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/RTann/libsignal-go/protocol/generated/v1"
-	"github.com/RTann/libsignal-go/protocol/internal/pointer"
 )
 
 // Scannable represents a fingerprint to be displayed on a QR code.
@@ -36,7 +35,7 @@ func NewScannable(version uint32, local, remote []byte) (*Scannable, error) {
 // Bytes returns an encoding of the scannable fingerprint.
 func (s *Scannable) Bytes() ([]byte, error) {
 	combined := &v1.CombinedFingerprints{
-		Version: pointer.To(s.version),
+		Version: new(s.version),
 		LocalFingerprint: &v1.LogicalFingerprint{
 			Content: s.local,
 		},
