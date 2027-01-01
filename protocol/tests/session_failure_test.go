@@ -14,28 +14,17 @@ import (
 	"github.com/RTann/libsignal-go/protocol/session"
 )
 
+var (
+	testAliceAddress = address.Address{Name: "+14159999999", DeviceID: 1}
+	testBobAddress   = address.Address{Name: "+14158888888", DeviceID: 1}
+)
+
 func TestDecryptMessage_BadMAC(t *testing.T) {
 	ctx := t.Context()
 
-	aliceAddress := address.Address{Name: "+14159999999", DeviceID: 1}
-	bobAddress := address.Address{Name: "+14158888888", DeviceID: 1}
-
 	aliceRecord, bobRecord := testInitRecordsV3(t, random)
-	aliceStore := testInMemProtocolStore(t, random)
-	bobStore := testInMemProtocolStore(t, random)
-	require.NoError(t, aliceStore.SessionStore().Store(ctx, bobAddress, aliceRecord))
-	require.NoError(t, bobStore.SessionStore().Store(ctx, aliceAddress, bobRecord))
-
-	aliceSession := &session.Session{
-		RemoteAddress:    bobAddress,
-		SessionStore:     aliceStore.SessionStore(),
-		IdentityKeyStore: aliceStore.IdentityStore(),
-	}
-	bobSession := &session.Session{
-		RemoteAddress:    aliceAddress,
-		SessionStore:     bobStore.SessionStore(),
-		IdentityKeyStore: bobStore.IdentityStore(),
-	}
+	aliceSession := testSession(t, testBobAddress, aliceRecord)
+	bobSession := testSession(t, testAliceAddress, bobRecord)
 
 	plaintext := []byte("attack at dawn")
 	valid, err := aliceSession.EncryptMessage(ctx, plaintext)
@@ -47,38 +36,51 @@ func TestDecryptMessage_BadMAC(t *testing.T) {
 	badMAC, err := message.NewSignalFromBytes(serialized)
 	require.NoError(t, err)
 
+	before := bobRecord.State().Clone().Bytes()
 	decrypted, err := bobSession.DecryptMessage(ctx, random, badMAC)
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, decrypted)
+	assert.Equal(t, before, bobRecord.State().Bytes())
 
 	decrypted, err = bobSession.DecryptMessage(ctx, random, valid)
-	require.NoError(t, err, "a rejected message must not affect the session")
+	require.NoError(t, err)
 	assert.Equal(t, plaintext, decrypted)
 }
 
-func TestDecryptMessage_LowOrderBaseKey(t *testing.T) {
+func TestDecryptMessage_PreviousSession(t *testing.T) {
 	ctx := t.Context()
 
-	aliceAddress := address.Address{Name: "+14159999999", DeviceID: 1}
-	bobAddress := address.Address{Name: "+14158888888", DeviceID: 1}
+	aliceRecord, bobRecord := testInitRecordsV3(t, random)
+	for range 2 {
+		_, newer := testInitRecordsV3(t, random)
+		bobRecord.PromoteState(newer.State())
+	}
+	aliceSession := testSession(t, testBobAddress, aliceRecord)
+	bobSession := testSession(t, testAliceAddress, bobRecord)
 
-	aliceRecord, _ := testInitRecordsV3(t, random)
-	aliceStore := testInMemProtocolStore(t, random)
-	bobStore := testInMemProtocolStore(t, random)
-	require.NoError(t, aliceStore.SessionStore().Store(ctx, bobAddress, aliceRecord))
+	plaintext := []byte("sent before the newer sessions")
+	ciphertext, err := aliceSession.EncryptMessage(ctx, plaintext)
+	require.NoError(t, err)
+
+	decrypted, err := bobSession.DecryptMessage(ctx, random, ciphertext)
+	require.NoError(t, err)
+	assert.Equal(t, plaintext, decrypted)
+
+	previous, err := bobRecord.PreviousStates()
+	require.NoError(t, err)
+	assert.Len(t, previous, 2)
+}
+
+func TestProcessPreKey_LowOrderBaseKey(t *testing.T) {
+	ctx := t.Context()
 
 	signedPreKeyPair, err := curve.GenerateKeyPair(random)
 	require.NoError(t, err)
 	signedPreKeyID := prekey.ID(22)
-	require.NoError(t, bobStore.SignedPreKeyStore().Store(ctx, signedPreKeyID, prekey.NewSigned(signedPreKeyID, 42, signedPreKeyPair, nil)))
 
-	aliceSession := &session.Session{
-		RemoteAddress:    bobAddress,
-		SessionStore:     aliceStore.SessionStore(),
-		IdentityKeyStore: aliceStore.IdentityStore(),
-	}
-	inner, err := aliceSession.EncryptMessage(ctx, []byte("hello"))
-	require.NoError(t, err)
+	record := session.NewRecord(nil)
+	bobSession := testSession(t, testAliceAddress, record)
+	require.NoError(t, bobSession.SignedPreKeyStore.Store(ctx, signedPreKeyID, prekey.NewSigned(signedPreKeyID, 42, signedPreKeyPair, nil)))
 
 	lowOrderKey, err := curve.NewPublicKey(append([]byte{byte(curve.DJB)}, make([]byte, curve.PublicKeySize)...))
 	require.NoError(t, err)
@@ -86,23 +88,12 @@ func TestDecryptMessage_LowOrderBaseKey(t *testing.T) {
 		Version:        message.CiphertextVersion,
 		SignedPreKeyID: signedPreKeyID,
 		BaseKey:        lowOrderKey,
-		IdentityKey:    aliceStore.IdentityStore().KeyPair(ctx).IdentityKey(),
-		Message:        inner.(*message.Signal),
+		IdentityKey:    testInMemProtocolStore(t, random).IdentityStore().KeyPair(ctx).IdentityKey(),
+		Message:        new(message.Signal),
 	})
 	require.NoError(t, err)
 
-	bobSession := &session.Session{
-		RemoteAddress:     aliceAddress,
-		SessionStore:      bobStore.SessionStore(),
-		PreKeyStore:       bobStore.PreKeyStore(),
-		SignedPreKeyStore: bobStore.SignedPreKeyStore(),
-		IdentityKeyStore:  bobStore.IdentityStore(),
-	}
-	decrypted, err := bobSession.DecryptMessage(ctx, random, msg)
-	assert.Error(t, err)
-	assert.Nil(t, decrypted)
-
-	_, exists, err := bobStore.SessionStore().Load(ctx, aliceAddress)
-	require.NoError(t, err)
-	assert.False(t, exists)
+	_, err = bobSession.ProcessPreKey(ctx, record, msg.(*message.PreKey))
+	require.Error(t, err)
+	assert.Nil(t, record.State())
 }

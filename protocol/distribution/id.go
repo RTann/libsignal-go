@@ -27,14 +27,7 @@ func Parse(id string) (ID, error) {
 }
 
 func ParseBytes(id []byte) (ID, error) {
-	distributionID, err := uuid.Parse(string(id))
-	if err != nil {
-		return ID{}, err
-	}
-
-	return ID{
-		id: distributionID,
-	}, nil
+	return Parse(string(id))
 }
 
 func (i ID) String() string {
