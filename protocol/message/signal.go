@@ -1,7 +1,6 @@
 package message
 
 import (
-	"bytes"
 	"crypto/hmac"
 	"encoding/hex"
 	"errors"
@@ -40,7 +39,8 @@ type SignalConfig struct {
 }
 
 func NewSignal(cfg SignalConfig) (Ciphertext, error) {
-	message, err := proto.Marshal(&v1.SignalMessage{
+	versionPrefix := ((cfg.Version & 0xF) << 4) | CiphertextVersion
+	serialized, err := proto.MarshalOptions{}.MarshalAppend([]byte{versionPrefix}, &v1.SignalMessage{
 		RatchetKey:      cfg.SenderRatchetKey.Bytes(),
 		Counter:         &cfg.Counter,
 		PreviousCounter: &cfg.PreviousCounter,
@@ -50,17 +50,12 @@ func NewSignal(cfg SignalConfig) (Ciphertext, error) {
 		return nil, err
 	}
 
-	versionPrefix := ((cfg.Version & 0xF) << 4) | CiphertextVersion
-	serialized := bytes.NewBuffer(make([]byte, 0, 1+len(message)+macSize))
-	serialized.WriteByte(versionPrefix)
-	serialized.Write(message)
-
-	mac, err := mac(cfg.MACKey, cfg.SenderIdentityKey, cfg.ReceiverIdentityKey, serialized.Bytes())
+	mac, err := mac(cfg.MACKey, cfg.SenderIdentityKey, cfg.ReceiverIdentityKey, serialized)
 	if err != nil {
 		return nil, err
 	}
 
-	serialized.Write(mac)
+	serialized = append(serialized, mac...)
 
 	return &Signal{
 		version:          cfg.Version,
@@ -68,7 +63,7 @@ func NewSignal(cfg SignalConfig) (Ciphertext, error) {
 		previousCounter:  cfg.PreviousCounter,
 		counter:          cfg.Counter,
 		ciphertext:       cfg.Ciphertext,
-		serialized:       serialized.Bytes(),
+		serialized:       serialized,
 	}, nil
 }
 

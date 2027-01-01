@@ -1,7 +1,6 @@
 package message
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 
@@ -39,7 +38,8 @@ type PreKeyConfig struct {
 }
 
 func NewPreKey(cfg PreKeyConfig) (Ciphertext, error) {
-	message, err := proto.Marshal(&v1.PreKeySignalMessage{
+	versionPrefix := ((cfg.Version & 0xF) << 4) | CiphertextVersion
+	serialized, err := proto.MarshalOptions{}.MarshalAppend([]byte{versionPrefix}, &v1.PreKeySignalMessage{
 		RegistrationId: &cfg.RegistrationID,
 		PreKeyId:       (*uint32)(cfg.PreKeyID),
 		SignedPreKeyId: (*uint32)(&cfg.SignedPreKeyID),
@@ -51,12 +51,6 @@ func NewPreKey(cfg PreKeyConfig) (Ciphertext, error) {
 		return nil, err
 	}
 
-	versionPrefix := ((cfg.Version & 0xF) << 4) | CiphertextVersion
-
-	serialized := bytes.NewBuffer(make([]byte, 0, 1+len(message)))
-	serialized.WriteByte(versionPrefix)
-	serialized.Write(message)
-
 	return &PreKey{
 		version:        cfg.Version,
 		registrationID: cfg.RegistrationID,
@@ -65,7 +59,7 @@ func NewPreKey(cfg PreKeyConfig) (Ciphertext, error) {
 		baseKey:        cfg.BaseKey,
 		identityKey:    cfg.IdentityKey,
 		message:        cfg.Message,
-		serialized:     serialized.Bytes(),
+		serialized:     serialized,
 	}, nil
 }
 
