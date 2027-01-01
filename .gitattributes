@@ -1,0 +1,2 @@
+# GitHub counts a Brewfile as Ruby, which makes CodeQL try to scan for Ruby and fail.
+Brewfile -linguist-detectable
