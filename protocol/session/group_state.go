@@ -1,6 +1,8 @@
 package session
 
 import (
+	"google.golang.org/protobuf/proto"
+
 	"github.com/RTann/libsignal-go/protocol/curve"
 	v1 "github.com/RTann/libsignal-go/protocol/generated/v1"
 	"github.com/RTann/libsignal-go/protocol/senderkey"
@@ -42,6 +44,12 @@ func NewGroupState(cfg GroupStateConfig) *GroupState {
 				Private: private,
 			},
 		},
+	}
+}
+
+func (s *GroupState) clone() *GroupState {
+	return &GroupState{
+		state: proto.Clone(s.state).(*v1.SenderKeyStateStructure),
 	}
 }
 

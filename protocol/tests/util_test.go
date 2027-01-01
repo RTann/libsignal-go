@@ -24,11 +24,14 @@ func testInMemProtocolStore(t *testing.T, random io.Reader) protocol.Store {
 }
 
 // testSession returns a session with the remote address, backed by a new store holding the record.
+// The store is empty if the record is nil.
 func testSession(t *testing.T, remote address.Address, record *session.Record) *session.Session {
 	t.Helper()
 
 	store := testInMemProtocolStore(t, random)
-	require.NoError(t, store.SessionStore().Store(t.Context(), remote, record))
+	if record != nil {
+		require.NoError(t, store.SessionStore().Store(t.Context(), remote, record))
+	}
 
 	return &session.Session{
 		RemoteAddress:     remote,

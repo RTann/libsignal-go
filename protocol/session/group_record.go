@@ -21,6 +21,15 @@ func NewGroupRecord() *GroupRecord {
 	}
 }
 
+func (g *GroupRecord) clone() *GroupRecord {
+	cloned := NewGroupRecord()
+	for _, state := range g.states {
+		cloned.states = append(cloned.states, state.clone())
+	}
+
+	return cloned
+}
+
 func (g *GroupRecord) State() (*GroupState, error) {
 	if len(g.states) == 0 {
 		return nil, errors.New("empty sender key state")

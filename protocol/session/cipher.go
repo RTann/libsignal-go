@@ -12,8 +12,10 @@ import (
 	"github.com/RTann/libsignal-go/protocol/crypto/aes"
 	"github.com/RTann/libsignal-go/protocol/curve"
 	"github.com/RTann/libsignal-go/protocol/direction"
+	"github.com/RTann/libsignal-go/protocol/identity"
 	"github.com/RTann/libsignal-go/protocol/message"
 	"github.com/RTann/libsignal-go/protocol/perrors"
+	"github.com/RTann/libsignal-go/protocol/prekey"
 	"github.com/RTann/libsignal-go/protocol/ratchet"
 )
 
@@ -124,6 +126,9 @@ func (s *Session) EncryptMessage(ctx context.Context, plaintext []byte) (message
 }
 
 // DecryptMessage decrypts the ciphertext message.
+//
+// A pre-key message that matches no existing session starts a new one.
+// Nothing is saved unless the message decrypts.
 func (s *Session) DecryptMessage(ctx context.Context, random io.Reader, ciphertext message.Ciphertext) ([]byte, error) {
 	switch msg := ciphertext.(type) {
 	case *message.PreKey:
@@ -145,24 +150,62 @@ func (s *Session) decryptPreKey(ctx context.Context, random io.Reader, ciphertex
 		record = NewRecord(nil)
 	}
 
-	preKeyID, err := s.ProcessPreKey(ctx, record, ciphertext)
+	theirIdentityKey := ciphertext.IdentityKey()
+	state, location, err := record.findState(ciphertext.BaseKey().Bytes())
 	if err != nil {
 		return nil, err
 	}
 
-	plaintext, err := s.decryptMessage(random, record, ciphertext.Type(), ciphertext.Message())
-	if err != nil {
-		return nil, err
-	}
-
-	err = s.SessionStore.Store(ctx, s.RemoteAddress, record)
-	if err != nil {
-		return nil, err
-	}
-
-	if preKeyID != nil {
-		err := s.PreKeyStore.Delete(ctx, *preKeyID)
+	// Only a new session uses up a one-time pre-key.
+	var usedPreKeyID *prekey.ID
+	if location == stateNotFound {
+		if err := s.checkSenderTrusted(ctx, theirIdentityKey); err != nil {
+			return nil, err
+		}
+		state, err = s.newStateFromPreKey(ctx, ciphertext)
 		if err != nil {
+			return nil, err
+		}
+		usedPreKeyID = ciphertext.PreKeyID()
+	} else {
+		sessionIdentityKey, exists, err := state.RemoteIdentityKey()
+		if err != nil {
+			return nil, err
+		}
+		if !exists || !sessionIdentityKey.Equal(theirIdentityKey) {
+			return nil, errors.New("identity key does not match the existing session")
+		}
+	}
+
+	plaintext, err := s.decryptMessageSession(random, state, ciphertext.Message())
+	if err != nil {
+		return nil, fmt.Errorf("decrypting pre-key message: %w", err)
+	}
+	if location != stateNotFound {
+		if err := s.checkSenderTrusted(ctx, theirIdentityKey); err != nil {
+			return nil, err
+		}
+	}
+
+	switch location {
+	case stateNotFound:
+		record.PromoteState(state)
+	case stateCurrent:
+		record.SetSessionState(state)
+	default:
+		record.PromoteOldState(int(location), state)
+	}
+
+	// Unlike upstream, stop at the first failed write, so the message can be retried if the session isn't saved.
+	// See https://github.com/signalapp/libsignal/blob/8e12b1526f34313ca1d5a59dcea355e47caecde8/rust/protocol/src/session_management.rs#L484
+	if _, err := s.IdentityKeyStore.Store(ctx, s.RemoteAddress, theirIdentityKey); err != nil {
+		return nil, err
+	}
+	if err := s.SessionStore.Store(ctx, s.RemoteAddress, record); err != nil {
+		return nil, err
+	}
+	if usedPreKeyID != nil {
+		if err := s.PreKeyStore.Delete(ctx, *usedPreKeyID); err != nil {
 			return nil, err
 		}
 	}
@@ -192,13 +235,8 @@ func (s *Session) decryptSignal(ctx context.Context, random io.Reader, ciphertex
 		return nil, errors.New("successfully decrypted; must have a remote identity key")
 	}
 
-	trusted, err := s.IdentityKeyStore.IsTrustedIdentity(ctx, s.RemoteAddress, theirIdentityKey, direction.Receiving)
-	if err != nil {
+	if err := s.checkSenderTrusted(ctx, theirIdentityKey); err != nil {
 		return nil, err
-	}
-	if !trusted {
-		glog.Warningf("Identity key %s is not trusted for remote address %v", hex.EncodeToString(theirIdentityKey.Bytes()), s.RemoteAddress)
-		return nil, perrors.ErrUntrustedIdentity(s.RemoteAddress)
 	}
 
 	_, err = s.IdentityKeyStore.Store(ctx, s.RemoteAddress, theirIdentityKey)
@@ -212,6 +250,19 @@ func (s *Session) decryptSignal(ctx context.Context, random io.Reader, ciphertex
 	}
 
 	return plaintext, nil
+}
+
+func (s *Session) checkSenderTrusted(ctx context.Context, theirIdentityKey identity.Key) error {
+	trusted, err := s.IdentityKeyStore.IsTrustedIdentity(ctx, s.RemoteAddress, theirIdentityKey, direction.Receiving)
+	if err != nil {
+		return err
+	}
+	if !trusted {
+		glog.Warningf("Identity key %s is not trusted for remote address %v", hex.EncodeToString(theirIdentityKey.Bytes()), s.RemoteAddress)
+		return perrors.ErrUntrustedIdentity(s.RemoteAddress)
+	}
+
+	return nil
 }
 
 func (s *Session) decryptMessage(random io.Reader, record *Record, typ message.CiphertextType, ciphertext *message.Signal) ([]byte, error) {

@@ -16,7 +16,6 @@ import (
 	v1 "github.com/RTann/libsignal-go/protocol/generated/v1"
 	"github.com/RTann/libsignal-go/protocol/identity"
 	"github.com/RTann/libsignal-go/protocol/message"
-	"github.com/RTann/libsignal-go/protocol/perrors"
 	"github.com/RTann/libsignal-go/protocol/prekey"
 	"github.com/RTann/libsignal-go/protocol/ratchet"
 )
@@ -30,45 +29,10 @@ type Session struct {
 	IdentityKeyStore  identity.Store
 }
 
-// ProcessPreKey processes a pre-key message to initialize a "Bob" session
-// after receiving a message from "Alice".
+// newStateFromPreKey returns "Bob"'s state for the session "Alice" started with the pre-key message.
 //
-// This method returns the one-time pre-key used by "Alice" when sending the initial message,
-// if one was used.
-func (s *Session) ProcessPreKey(ctx context.Context, record *Record, message *message.PreKey) (*prekey.ID, error) {
-	theirIdentityKey := message.IdentityKey()
-
-	trusted, err := s.IdentityKeyStore.IsTrustedIdentity(ctx, s.RemoteAddress, theirIdentityKey, direction.Receiving)
-	if err != nil {
-		return nil, err
-	}
-	if !trusted {
-		return nil, perrors.ErrUntrustedIdentity(s.RemoteAddress)
-	}
-
-	unsignedPreKeyID, err := s.processPreKeyV3(ctx, record, message)
-	if err != nil {
-		return nil, err
-	}
-
-	_, err = s.IdentityKeyStore.Store(ctx, s.RemoteAddress, theirIdentityKey)
-	if err != nil {
-		return nil, err
-	}
-
-	return unsignedPreKeyID, nil
-}
-
-func (s *Session) processPreKeyV3(ctx context.Context, record *Record, message *message.PreKey) (*prekey.ID, error) {
-	exists, err := record.HasSessionState(uint32(message.Version()), message.BaseKey().Bytes())
-	if err != nil {
-		return nil, err
-	}
-	if exists {
-		// We've already set up a session for this V3 message, letting bundled message fall through.
-		return nil, nil
-	}
-
+// It changes no stores, because the message is unverified until it decrypts with the returned state.
+func (s *Session) newStateFromPreKey(ctx context.Context, message *message.PreKey) (*State, error) {
 	var ourSignedPreKeyPair *curve.KeyPair
 	ourSignedPreKeyRecord, exists, err := s.SignedPreKeyStore.Load(ctx, message.SignedPreKeyID())
 	if err != nil {
@@ -115,9 +79,7 @@ func (s *Session) processPreKeyV3(ctx context.Context, record *Record, message *
 	session.SetRemoteRegistrationID(message.RegistrationID())
 	session.SetAliceBaseKey(message.BaseKey().Bytes())
 
-	record.PromoteState(session)
-
-	return message.PreKeyID(), nil
+	return session, nil
 }
 
 // ProcessPreKeyBundle processes a pre-key bundle to initialize an "Alice" session
