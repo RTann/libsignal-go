@@ -196,6 +196,8 @@ func (s *Session) decryptPreKey(ctx context.Context, random io.Reader, ciphertex
 		record.PromoteOldState(int(location), state)
 	}
 
+	// Unlike upstream, stop at the first failed write, so the message can be retried if the session isn't saved.
+	// See https://github.com/signalapp/libsignal/blob/8e12b1526f34313ca1d5a59dcea355e47caecde8/rust/protocol/src/session_management.rs#L484
 	if _, err := s.IdentityKeyStore.Store(ctx, s.RemoteAddress, theirIdentityKey); err != nil {
 		return nil, err
 	}

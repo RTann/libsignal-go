@@ -2,6 +2,8 @@ package tests
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -297,6 +299,53 @@ func TestDecryptMessage_ForgedPreKey_ExistingSession(t *testing.T) {
 	assert.True(t, testHasPreKey(t, bob))
 
 	testExchange(t, bob, alice, "still readable")
+}
+
+var errStore = errors.New("store failed")
+
+// The aliases keep an embedded store's field name from clashing with its Store method.
+type (
+	sessionStore  = session.Store
+	identityStore = identity.Store
+)
+
+type failingSessionStore struct{ sessionStore }
+
+func (failingSessionStore) Store(context.Context, address.Address, *session.Record) error {
+	return errStore
+}
+
+type failingIdentityStore struct{ identityStore }
+
+func (failingIdentityStore) Store(context.Context, address.Address, identity.Key) (bool, error) {
+	return false, errStore
+}
+
+func TestDecryptMessage_PreKey_RetryAfterStoreFailure(t *testing.T) {
+	for name, breakStore := range map[string]func(*session.Session){
+		"identity": func(s *session.Session) { s.IdentityKeyStore = failingIdentityStore{s.IdentityKeyStore} },
+		"session":  func(s *session.Session) { s.SessionStore = failingSessionStore{s.SessionStore} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+
+			alice, bob, _ := testSessionsWithBundle(t)
+			msg, err := alice.EncryptMessage(ctx, []byte("hello"))
+			require.NoError(t, err)
+
+			broken := *bob
+			breakStore(&broken)
+			_, err = broken.DecryptMessage(ctx, random, msg)
+			require.ErrorIs(t, err, errStore)
+			assert.Empty(t, testStoredStates(t, bob))
+			assert.True(t, testHasPreKey(t, bob))
+
+			decrypted, err := bob.DecryptMessage(ctx, random, msg)
+			require.NoError(t, err)
+			assert.Equal(t, "hello", string(decrypted))
+			assert.False(t, testHasPreKey(t, bob))
+		})
+	}
 }
 
 func TestDecryptMessage_PreKey_ExistingSessionWrongIdentity(t *testing.T) {
