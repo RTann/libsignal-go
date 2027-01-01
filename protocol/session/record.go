@@ -91,11 +91,11 @@ const (
 	stateCurrent  stateLocation = -1
 )
 
-// findState returns a copy of the state with the given version and base key, and its location.
+// findState returns a copy of the state with the given base key, and its location.
 // If there is no match, it returns nil and stateNotFound.
-func (r *Record) findState(version uint32, aliceBaseKey []byte) (*State, stateLocation, error) {
+func (r *Record) findState(aliceBaseKey []byte) (*State, stateLocation, error) {
 	matches := func(state *State) bool {
-		return version == state.Version() && subtle.ConstantTimeCompare(aliceBaseKey, state.AliceBaseKey()) == 1
+		return subtle.ConstantTimeCompare(aliceBaseKey, state.AliceBaseKey()) == 1
 	}
 
 	if r.currentSession != nil && matches(r.currentSession) {

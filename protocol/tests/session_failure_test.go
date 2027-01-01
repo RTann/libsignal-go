@@ -50,27 +50,34 @@ func TestDecryptMessage_BadMAC(t *testing.T) {
 }
 
 func TestDecryptMessage_UntrustedIdentity(t *testing.T) {
-	ctx := t.Context()
+	for _, typ := range []message.CiphertextType{message.PreKeyType, message.WhisperType} {
+		t.Run(typ.String(), func(t *testing.T) {
+			ctx := t.Context()
 
-	alice, bob, _ := testSessionsWithBundle(t)
-	testExchange(t, alice, bob, "hello")
-	testExchange(t, bob, alice, "hi")
+			alice, bob, _ := testSessionsWithBundle(t)
+			testExchange(t, alice, bob, "hello")
+			if typ == message.WhisperType {
+				// Alice sends pre-key messages until Bob replies.
+				testExchange(t, bob, alice, "hi")
+			}
 
-	msg, err := alice.EncryptMessage(ctx, []byte("next"))
-	require.NoError(t, err)
-	require.Equal(t, message.WhisperType, msg.Type())
+			msg, err := alice.EncryptMessage(ctx, []byte("next"))
+			require.NoError(t, err)
+			require.Equal(t, typ, msg.Type())
 
-	mallory := testInMemProtocolStore(t, random).IdentityStore().KeyPair(ctx).IdentityKey()
-	_, err = bob.IdentityKeyStore.Store(ctx, testAliceAddress, mallory)
-	require.NoError(t, err)
+			mallory := testInMemProtocolStore(t, random).IdentityStore().KeyPair(ctx).IdentityKey()
+			_, err = bob.IdentityKeyStore.Store(ctx, testAliceAddress, mallory)
+			require.NoError(t, err)
 
-	before := testStoredStates(t, bob)
-	_, err = bob.DecryptMessage(ctx, random, msg)
-	require.True(t, perrors.IsErrUntrustedIdentity(err))
-	assert.Equal(t, before, testStoredStates(t, bob))
-	saved, _, err := bob.IdentityKeyStore.Load(ctx, testAliceAddress)
-	require.NoError(t, err)
-	assert.True(t, saved.Equal(mallory))
+			before := testStoredStates(t, bob)
+			_, err = bob.DecryptMessage(ctx, random, msg)
+			require.True(t, perrors.IsErrUntrustedIdentity(err))
+			assert.Equal(t, before, testStoredStates(t, bob))
+			saved, _, err := bob.IdentityKeyStore.Load(ctx, testAliceAddress)
+			require.NoError(t, err)
+			assert.True(t, saved.Equal(mallory))
+		})
+	}
 }
 
 func TestDecryptMessage_PreviousSession(t *testing.T) {
@@ -303,10 +310,16 @@ func TestDecryptMessage_PreKey_ExistingSessionWrongIdentity(t *testing.T) {
 	valid := next.(*message.PreKey)
 	mallory := testInMemProtocolStore(t, random).IdentityStore().KeyPair(ctx).IdentityKey()
 
+	wrongIdentity := testPreKeyMessage(t, valid.BaseKey(), mallory, valid.Message())
+	before := testStoredStates(t, bob)
+
+	_, err = bob.DecryptMessage(ctx, random, wrongIdentity)
+	require.ErrorContains(t, err, "identity key does not match the existing session")
+	assert.Equal(t, before, testStoredStates(t, bob))
+
 	// Without a saved identity, any identity key is trusted.
 	require.NoError(t, bob.IdentityKeyStore.Clear())
-	before := testStoredStates(t, bob)
-	_, err = bob.DecryptMessage(ctx, random, testPreKeyMessage(t, valid.BaseKey(), mallory, valid.Message()))
+	_, err = bob.DecryptMessage(ctx, random, wrongIdentity)
 	require.ErrorContains(t, err, "identity key does not match the existing session")
 	assert.Equal(t, before, testStoredStates(t, bob))
 	assert.False(t, testHasIdentity(t, bob))
@@ -314,6 +327,29 @@ func TestDecryptMessage_PreKey_ExistingSessionWrongIdentity(t *testing.T) {
 	decrypted, err := bob.DecryptMessage(ctx, random, valid)
 	require.NoError(t, err)
 	assert.Equal(t, "next", string(decrypted))
+}
+
+func TestDecryptMessage_PreKey_ExistingSessionWrongVersion(t *testing.T) {
+	ctx := t.Context()
+
+	alice, bob, _ := testSessionsWithBundle(t)
+	first := testExchange(t, alice, bob, "hello").(*message.PreKey)
+
+	signal, err := message.NewSignal(message.SignalConfig{
+		Version:             message.CiphertextVersion + 1,
+		MACKey:              make([]byte, 32),
+		SenderRatchetKey:    first.Message().SenderRatchetKey(),
+		Counter:             1,
+		Ciphertext:          make([]byte, 16),
+		SenderIdentityKey:   first.IdentityKey(),
+		ReceiverIdentityKey: bob.IdentityKeyStore.KeyPair(ctx).IdentityKey(),
+	})
+	require.NoError(t, err)
+
+	before := testStoredStates(t, bob)
+	_, err = bob.DecryptMessage(ctx, random, testPreKeyMessage(t, first.BaseKey(), first.IdentityKey(), signal.(*message.Signal)))
+	require.ErrorContains(t, err, "unrecognized message version")
+	assert.Equal(t, before, testStoredStates(t, bob))
 }
 
 func TestDecryptMessage_PreKey_OnlyMatchingSession(t *testing.T) {

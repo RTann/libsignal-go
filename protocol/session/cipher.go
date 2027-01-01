@@ -12,6 +12,7 @@ import (
 	"github.com/RTann/libsignal-go/protocol/crypto/aes"
 	"github.com/RTann/libsignal-go/protocol/curve"
 	"github.com/RTann/libsignal-go/protocol/direction"
+	"github.com/RTann/libsignal-go/protocol/identity"
 	"github.com/RTann/libsignal-go/protocol/message"
 	"github.com/RTann/libsignal-go/protocol/perrors"
 	"github.com/RTann/libsignal-go/protocol/prekey"
@@ -140,16 +141,6 @@ func (s *Session) DecryptMessage(ctx context.Context, random io.Reader, cipherte
 }
 
 func (s *Session) decryptPreKey(ctx context.Context, random io.Reader, ciphertext *message.PreKey) ([]byte, error) {
-	theirIdentityKey := ciphertext.IdentityKey()
-
-	trusted, err := s.IdentityKeyStore.IsTrustedIdentity(ctx, s.RemoteAddress, theirIdentityKey, direction.Receiving)
-	if err != nil {
-		return nil, err
-	}
-	if !trusted {
-		return nil, perrors.ErrUntrustedIdentity(s.RemoteAddress)
-	}
-
 	record, exists, err := s.SessionStore.Load(ctx, s.RemoteAddress)
 	if err != nil {
 		return nil, err
@@ -159,7 +150,8 @@ func (s *Session) decryptPreKey(ctx context.Context, random io.Reader, ciphertex
 		record = NewRecord(nil)
 	}
 
-	state, location, err := record.findState(uint32(ciphertext.Version()), ciphertext.BaseKey().Bytes())
+	theirIdentityKey := ciphertext.IdentityKey()
+	state, location, err := record.findState(ciphertext.BaseKey().Bytes())
 	if err != nil {
 		return nil, err
 	}
@@ -167,6 +159,9 @@ func (s *Session) decryptPreKey(ctx context.Context, random io.Reader, ciphertex
 	// Only a new session uses up a one-time pre-key.
 	var usedPreKeyID *prekey.ID
 	if location == stateNotFound {
+		if err := s.checkSenderTrusted(ctx, theirIdentityKey); err != nil {
+			return nil, err
+		}
 		state, err = s.newStateFromPreKey(ctx, ciphertext)
 		if err != nil {
 			return nil, err
@@ -185,6 +180,11 @@ func (s *Session) decryptPreKey(ctx context.Context, random io.Reader, ciphertex
 	plaintext, err := s.decryptMessageSession(random, state, ciphertext.Message())
 	if err != nil {
 		return nil, fmt.Errorf("decrypting pre-key message: %w", err)
+	}
+	if location != stateNotFound {
+		if err := s.checkSenderTrusted(ctx, theirIdentityKey); err != nil {
+			return nil, err
+		}
 	}
 
 	switch location {
@@ -233,13 +233,8 @@ func (s *Session) decryptSignal(ctx context.Context, random io.Reader, ciphertex
 		return nil, errors.New("successfully decrypted; must have a remote identity key")
 	}
 
-	trusted, err := s.IdentityKeyStore.IsTrustedIdentity(ctx, s.RemoteAddress, theirIdentityKey, direction.Receiving)
-	if err != nil {
+	if err := s.checkSenderTrusted(ctx, theirIdentityKey); err != nil {
 		return nil, err
-	}
-	if !trusted {
-		glog.Warningf("Identity key %s is not trusted for remote address %v", hex.EncodeToString(theirIdentityKey.Bytes()), s.RemoteAddress)
-		return nil, perrors.ErrUntrustedIdentity(s.RemoteAddress)
 	}
 
 	_, err = s.IdentityKeyStore.Store(ctx, s.RemoteAddress, theirIdentityKey)
@@ -253,6 +248,19 @@ func (s *Session) decryptSignal(ctx context.Context, random io.Reader, ciphertex
 	}
 
 	return plaintext, nil
+}
+
+func (s *Session) checkSenderTrusted(ctx context.Context, theirIdentityKey identity.Key) error {
+	trusted, err := s.IdentityKeyStore.IsTrustedIdentity(ctx, s.RemoteAddress, theirIdentityKey, direction.Receiving)
+	if err != nil {
+		return err
+	}
+	if !trusted {
+		glog.Warningf("Identity key %s is not trusted for remote address %v", hex.EncodeToString(theirIdentityKey.Bytes()), s.RemoteAddress)
+		return perrors.ErrUntrustedIdentity(s.RemoteAddress)
+	}
+
+	return nil
 }
 
 func (s *Session) decryptMessage(random io.Reader, record *Record, typ message.CiphertextType, ciphertext *message.Signal) ([]byte, error) {
