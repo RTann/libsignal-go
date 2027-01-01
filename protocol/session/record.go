@@ -2,6 +2,7 @@ package session
 
 import (
 	"crypto/subtle"
+	"slices"
 
 	"github.com/golang/glog"
 	"google.golang.org/protobuf/proto"
@@ -40,6 +41,18 @@ func NewRecordBytes(bytes []byte) (*Record, error) {
 	}, nil
 }
 
+func (r *Record) clone() *Record {
+	cloned := &Record{
+		// The serialized states are never modified, so only the slice holding them is copied.
+		previousSessions: slices.Clone(r.previousSessions),
+	}
+	if r.currentSession != nil {
+		cloned.currentSession = r.currentSession.Clone()
+	}
+
+	return cloned
+}
+
 func (r *Record) State() *State {
 	return r.currentSession
 }
@@ -70,24 +83,36 @@ func (r *Record) SetSessionState(session *State) {
 	r.currentSession = session
 }
 
-func (r *Record) HasSessionState(version uint32, aliceBaseKey []byte) (bool, error) {
-	if r.currentSession != nil &&
-		version == r.currentSession.Version() &&
-		subtle.ConstantTimeCompare(aliceBaseKey, r.currentSession.AliceBaseKey()) == 1 {
-		return true, nil
+// stateLocation is an index into a record's previous states, or one of the constants below.
+type stateLocation int
+
+const (
+	stateNotFound stateLocation = -2
+	stateCurrent  stateLocation = -1
+)
+
+// findState returns a copy of the state with the given version and base key, and where it is in the record.
+// The state is nil if there is no match.
+func (r *Record) findState(version uint32, aliceBaseKey []byte) (*State, stateLocation, error) {
+	matches := func(state *State) bool {
+		return version == state.Version() && subtle.ConstantTimeCompare(aliceBaseKey, state.AliceBaseKey()) == 1
+	}
+
+	if r.currentSession != nil && matches(r.currentSession) {
+		return r.currentSession.Clone(), stateCurrent, nil
 	}
 
 	previousStates, err := r.PreviousStates()
 	if err != nil {
-		return false, err
+		return nil, stateNotFound, err
 	}
-	for _, previous := range previousStates {
-		if version == previous.Version() && subtle.ConstantTimeCompare(aliceBaseKey, previous.AliceBaseKey()) == 1 {
-			return true, nil
+	for i, previous := range previousStates {
+		if matches(previous) {
+			return previous, stateLocation(i), nil
 		}
 	}
 
-	return false, nil
+	return nil, stateNotFound, nil
 }
 
 func (r *Record) PromoteOldState(idx int, state *State) {

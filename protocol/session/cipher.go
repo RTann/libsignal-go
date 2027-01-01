@@ -14,6 +14,7 @@ import (
 	"github.com/RTann/libsignal-go/protocol/direction"
 	"github.com/RTann/libsignal-go/protocol/message"
 	"github.com/RTann/libsignal-go/protocol/perrors"
+	"github.com/RTann/libsignal-go/protocol/prekey"
 	"github.com/RTann/libsignal-go/protocol/ratchet"
 )
 
@@ -124,6 +125,9 @@ func (s *Session) EncryptMessage(ctx context.Context, plaintext []byte) (message
 }
 
 // DecryptMessage decrypts the ciphertext message.
+//
+// A pre-key message that matches no existing session starts a new one.
+// The stores are only changed once the message decrypts.
 func (s *Session) DecryptMessage(ctx context.Context, random io.Reader, ciphertext message.Ciphertext) ([]byte, error) {
 	switch msg := ciphertext.(type) {
 	case *message.PreKey:
@@ -136,6 +140,16 @@ func (s *Session) DecryptMessage(ctx context.Context, random io.Reader, cipherte
 }
 
 func (s *Session) decryptPreKey(ctx context.Context, random io.Reader, ciphertext *message.PreKey) ([]byte, error) {
+	theirIdentityKey := ciphertext.IdentityKey()
+
+	trusted, err := s.IdentityKeyStore.IsTrustedIdentity(ctx, s.RemoteAddress, theirIdentityKey, direction.Receiving)
+	if err != nil {
+		return nil, err
+	}
+	if !trusted {
+		return nil, perrors.ErrUntrustedIdentity(s.RemoteAddress)
+	}
+
 	record, exists, err := s.SessionStore.Load(ctx, s.RemoteAddress)
 	if err != nil {
 		return nil, err
@@ -145,24 +159,51 @@ func (s *Session) decryptPreKey(ctx context.Context, random io.Reader, ciphertex
 		record = NewRecord(nil)
 	}
 
-	preKeyID, err := s.ProcessPreKey(ctx, record, ciphertext)
+	state, location, err := record.findState(uint32(ciphertext.Version()), ciphertext.BaseKey().Bytes())
 	if err != nil {
 		return nil, err
 	}
 
-	plaintext, err := s.decryptMessage(random, record, ciphertext.Type(), ciphertext.Message())
-	if err != nil {
-		return nil, err
-	}
-
-	err = s.SessionStore.Store(ctx, s.RemoteAddress, record)
-	if err != nil {
-		return nil, err
-	}
-
-	if preKeyID != nil {
-		err := s.PreKeyStore.Delete(ctx, *preKeyID)
+	// Only a new session uses up a one-time pre-key.
+	var usedPreKeyID *prekey.ID
+	if location == stateNotFound {
+		state, err = s.newStateFromPreKey(ctx, ciphertext)
 		if err != nil {
+			return nil, err
+		}
+		usedPreKeyID = ciphertext.PreKeyID()
+	} else {
+		sessionIdentityKey, exists, err := state.RemoteIdentityKey()
+		if err != nil {
+			return nil, err
+		}
+		if !exists || !sessionIdentityKey.Equal(theirIdentityKey) {
+			return nil, errors.New("identity key does not match the existing session")
+		}
+	}
+
+	plaintext, err := s.decryptMessageSession(random, state, ciphertext.Message())
+	if err != nil {
+		return nil, fmt.Errorf("decrypting pre-key message: %w", err)
+	}
+
+	switch location {
+	case stateNotFound:
+		record.PromoteState(state)
+	case stateCurrent:
+		record.SetSessionState(state)
+	default:
+		record.PromoteOldState(int(location), state)
+	}
+
+	if _, err := s.IdentityKeyStore.Store(ctx, s.RemoteAddress, theirIdentityKey); err != nil {
+		return nil, err
+	}
+	if err := s.SessionStore.Store(ctx, s.RemoteAddress, record); err != nil {
+		return nil, err
+	}
+	if usedPreKeyID != nil {
+		if err := s.PreKeyStore.Delete(ctx, *usedPreKeyID); err != nil {
 			return nil, err
 		}
 	}
