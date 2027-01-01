@@ -11,6 +11,7 @@ import (
 	"github.com/RTann/libsignal-go/protocol/curve"
 	"github.com/RTann/libsignal-go/protocol/identity"
 	"github.com/RTann/libsignal-go/protocol/message"
+	"github.com/RTann/libsignal-go/protocol/perrors"
 	"github.com/RTann/libsignal-go/protocol/prekey"
 	"github.com/RTann/libsignal-go/protocol/session"
 )
@@ -37,15 +38,39 @@ func TestDecryptMessage_BadMAC(t *testing.T) {
 	badMAC, err := message.NewSignalFromBytes(serialized)
 	require.NoError(t, err)
 
-	before := testLoadRecord(t, bobSession).State().Bytes()
+	before := testStoredStates(t, bobSession)
 	decrypted, err := bobSession.DecryptMessage(ctx, random, badMAC)
 	require.Error(t, err)
 	assert.Nil(t, decrypted)
-	assert.Equal(t, before, testLoadRecord(t, bobSession).State().Bytes())
+	assert.Equal(t, before, testStoredStates(t, bobSession))
 
 	decrypted, err = bobSession.DecryptMessage(ctx, random, valid)
 	require.NoError(t, err)
 	assert.Equal(t, plaintext, decrypted)
+}
+
+func TestDecryptMessage_UntrustedIdentity(t *testing.T) {
+	ctx := t.Context()
+
+	alice, bob, _ := testSessionsWithBundle(t)
+	testExchange(t, alice, bob, "hello")
+	testExchange(t, bob, alice, "hi")
+
+	msg, err := alice.EncryptMessage(ctx, []byte("next"))
+	require.NoError(t, err)
+	require.Equal(t, message.WhisperType, msg.Type())
+
+	mallory := testInMemProtocolStore(t, random).IdentityStore().KeyPair(ctx).IdentityKey()
+	_, err = bob.IdentityKeyStore.Store(ctx, testAliceAddress, mallory)
+	require.NoError(t, err)
+
+	before := testStoredStates(t, bob)
+	_, err = bob.DecryptMessage(ctx, random, msg)
+	require.True(t, perrors.IsErrUntrustedIdentity(err))
+	assert.Equal(t, before, testStoredStates(t, bob))
+	saved, _, err := bob.IdentityKeyStore.Load(ctx, testAliceAddress)
+	require.NoError(t, err)
+	assert.True(t, saved.Equal(mallory))
 }
 
 func TestDecryptMessage_PreviousSession(t *testing.T) {
@@ -67,9 +92,7 @@ func TestDecryptMessage_PreviousSession(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, plaintext, decrypted)
 
-	previous, err := testLoadRecord(t, bobSession).PreviousStates()
-	require.NoError(t, err)
-	assert.Len(t, previous, 2)
+	assert.Len(t, testStoredStates(t, bobSession), 3)
 }
 
 func TestDecryptMessage_PreKey_LowOrderBaseKey(t *testing.T) {
@@ -79,7 +102,7 @@ func TestDecryptMessage_PreKey_LowOrderBaseKey(t *testing.T) {
 	require.NoError(t, err)
 	signedPreKeyID := prekey.ID(22)
 
-	bobSession := testSession(t, testAliceAddress, session.NewRecord(nil))
+	bobSession := testSession(t, testAliceAddress, nil)
 	require.NoError(t, bobSession.SignedPreKeyStore.Store(ctx, signedPreKeyID, prekey.NewSigned(signedPreKeyID, 42, signedPreKeyPair, nil)))
 
 	lowOrderKey, err := curve.NewPublicKey(append([]byte{byte(curve.DJB)}, make([]byte, curve.PublicKeySize)...))
@@ -94,8 +117,8 @@ func TestDecryptMessage_PreKey_LowOrderBaseKey(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = bobSession.DecryptMessage(ctx, random, msg)
-	require.Error(t, err)
-	assert.Nil(t, testLoadRecord(t, bobSession).State())
+	require.ErrorContains(t, err, "low order point")
+	assert.Empty(t, testStoredStates(t, bobSession))
 }
 
 const (
@@ -109,8 +132,8 @@ func testSessionsWithBundle(t *testing.T) (alice, bob *session.Session, bundle *
 	t.Helper()
 	ctx := t.Context()
 
-	alice = testSession(t, testBobAddress, session.NewRecord(nil))
-	bob = testSession(t, testAliceAddress, session.NewRecord(nil))
+	alice = testSession(t, testBobAddress, nil)
+	bob = testSession(t, testAliceAddress, nil)
 
 	preKeyPair, err := curve.GenerateKeyPair(random)
 	require.NoError(t, err)
@@ -174,14 +197,51 @@ func testPreKeyMessage(t *testing.T, baseKey curve.PublicKey, sender identity.Ke
 	return msg.(*message.PreKey)
 }
 
-func testLoadRecord(t *testing.T, s *session.Session) *session.Record {
+// testStoredStates returns the stored record's serialized states, with the current one first.
+func testStoredStates(t *testing.T, s *session.Session) [][]byte {
 	t.Helper()
 
 	record, exists, err := s.SessionStore.Load(t.Context(), s.RemoteAddress)
 	require.NoError(t, err)
-	require.True(t, exists)
+	if !exists {
+		return nil
+	}
 
-	return record
+	states := [][]byte{record.State().Bytes()}
+	previous, err := record.PreviousStates()
+	require.NoError(t, err)
+	for _, state := range previous {
+		states = append(states, state.Bytes())
+	}
+
+	return states
+}
+
+func testHasPreKey(t *testing.T, s *session.Session) bool {
+	t.Helper()
+
+	_, exists, err := s.PreKeyStore.Load(t.Context(), testPreKeyID)
+	require.NoError(t, err)
+
+	return exists
+}
+
+func testHasIdentity(t *testing.T, s *session.Session) bool {
+	t.Helper()
+
+	_, exists, err := s.IdentityKeyStore.Load(t.Context(), s.RemoteAddress)
+	require.NoError(t, err)
+
+	return exists
+}
+
+// testReplacePreKey stores a new one-time pre-key under the ID of the one already used.
+func testReplacePreKey(t *testing.T, s *session.Session) {
+	t.Helper()
+
+	keyPair, err := curve.GenerateKeyPair(random)
+	require.NoError(t, err)
+	require.NoError(t, s.PreKeyStore.Store(t.Context(), testPreKeyID, prekey.NewPreKey(testPreKeyID, keyPair)))
 }
 
 func testExchange(t *testing.T, from, to *session.Session, plaintext string) message.Ciphertext {
@@ -203,21 +263,15 @@ func TestDecryptMessage_ForgedPreKey_NewContact(t *testing.T) {
 	mallory := testInMemProtocolStore(t, random).IdentityStore().KeyPair(ctx).IdentityKey()
 
 	_, err := bob.DecryptMessage(ctx, random, testForgedPreKey(t, mallory, bob.IdentityKeyStore.KeyPair(ctx).IdentityKey()))
-	require.Error(t, err)
-
-	_, exists, err := bob.IdentityKeyStore.Load(ctx, testAliceAddress)
-	require.NoError(t, err)
-	assert.False(t, exists, "identity key was saved")
-	_, exists, err = bob.PreKeyStore.Load(ctx, testPreKeyID)
-	require.NoError(t, err)
-	assert.True(t, exists, "one-time pre-key was deleted")
-	assert.Nil(t, testLoadRecord(t, bob).State())
+	require.ErrorContains(t, err, "MAC verification failed")
+	assert.False(t, testHasIdentity(t, bob))
+	assert.True(t, testHasPreKey(t, bob))
+	assert.Empty(t, testStoredStates(t, bob))
 
 	testExchange(t, alice, bob, "the real first message")
-
-	_, exists, err = bob.PreKeyStore.Load(ctx, testPreKeyID)
-	require.NoError(t, err)
-	assert.False(t, exists, "one-time pre-key was kept")
+	assert.True(t, testHasIdentity(t, bob))
+	assert.False(t, testHasPreKey(t, bob))
+	assert.Len(t, testStoredStates(t, bob), 1)
 }
 
 func TestDecryptMessage_ForgedPreKey_ExistingSession(t *testing.T) {
@@ -227,20 +281,13 @@ func TestDecryptMessage_ForgedPreKey_ExistingSession(t *testing.T) {
 	first := testExchange(t, alice, bob, "hello")
 	testExchange(t, bob, alice, "hi")
 
-	// Restore the one-time pre-key so the forgery is rejected for its MAC.
-	preKeyPair, err := curve.GenerateKeyPair(random)
-	require.NoError(t, err)
-	require.NoError(t, bob.PreKeyStore.Store(ctx, testPreKeyID, prekey.NewPreKey(testPreKeyID, preKeyPair)))
+	testReplacePreKey(t, bob)
 
-	before := testLoadRecord(t, bob).State().Bytes()
-	_, err = bob.DecryptMessage(ctx, random, testForgedPreKey(t, first.(*message.PreKey).IdentityKey(), bob.IdentityKeyStore.KeyPair(ctx).IdentityKey()))
-	require.Error(t, err)
-
-	after := testLoadRecord(t, bob)
-	assert.Equal(t, before, after.State().Bytes())
-	previous, err := after.PreviousStates()
-	require.NoError(t, err)
-	assert.Empty(t, previous)
+	before := testStoredStates(t, bob)
+	_, err := bob.DecryptMessage(ctx, random, testForgedPreKey(t, first.(*message.PreKey).IdentityKey(), bob.IdentityKeyStore.KeyPair(ctx).IdentityKey()))
+	require.ErrorContains(t, err, "MAC verification failed")
+	assert.Equal(t, before, testStoredStates(t, bob))
+	assert.True(t, testHasPreKey(t, bob))
 
 	testExchange(t, bob, alice, "still readable")
 }
@@ -258,14 +305,11 @@ func TestDecryptMessage_PreKey_ExistingSessionWrongIdentity(t *testing.T) {
 
 	// Without a saved identity, any identity key is trusted.
 	require.NoError(t, bob.IdentityKeyStore.Clear())
-	before := testLoadRecord(t, bob).State().Bytes()
+	before := testStoredStates(t, bob)
 	_, err = bob.DecryptMessage(ctx, random, testPreKeyMessage(t, valid.BaseKey(), mallory, valid.Message()))
-	require.Error(t, err)
-
-	assert.Equal(t, before, testLoadRecord(t, bob).State().Bytes())
-	_, exists, err := bob.IdentityKeyStore.Load(ctx, testAliceAddress)
-	require.NoError(t, err)
-	assert.False(t, exists, "identity key was saved")
+	require.ErrorContains(t, err, "identity key does not match the existing session")
+	assert.Equal(t, before, testStoredStates(t, bob))
+	assert.False(t, testHasIdentity(t, bob))
 
 	decrypted, err := bob.DecryptMessage(ctx, random, valid)
 	require.NoError(t, err)
@@ -286,8 +330,10 @@ func TestDecryptMessage_PreKey_OnlyMatchingSession(t *testing.T) {
 	require.NoError(t, err)
 	valid := next.(*message.PreKey)
 
+	before := testStoredStates(t, bob)
 	_, err = bob.DecryptMessage(ctx, random, testPreKeyMessage(t, older.BaseKey(), older.IdentityKey(), valid.Message()))
-	require.Error(t, err)
+	require.ErrorContains(t, err, "MAC verification failed")
+	assert.Equal(t, before, testStoredStates(t, bob))
 
 	decrypted, err := bob.DecryptMessage(ctx, random, valid)
 	require.NoError(t, err)
@@ -307,11 +353,11 @@ func TestDecryptMessage_PreKey_PreviousSession(t *testing.T) {
 	testExchange(t, alice, bob, "newer session")
 
 	// The older session's one-time pre-key is gone, so this only works with the saved session.
+	testReplacePreKey(t, bob)
 	decrypted, err := bob.DecryptMessage(ctx, random, delayed)
 	require.NoError(t, err)
 	assert.Equal(t, "delayed", string(decrypted))
 
-	previous, err := testLoadRecord(t, bob).PreviousStates()
-	require.NoError(t, err)
-	assert.Len(t, previous, 1)
+	assert.Len(t, testStoredStates(t, bob), 2)
+	assert.True(t, testHasPreKey(t, bob))
 }

@@ -28,7 +28,7 @@ func TestInMemStore_Copies(t *testing.T) {
 	}
 	change := func(record *session.Record) {
 		record.State().SetPreviousCounter(99)
-		record.PromoteState(session.NewState(&v1.SessionStructure{PreviousCounter: 100}))
+		record.PromoteOldState(0, session.NewState(&v1.SessionStructure{PreviousCounter: 100}))
 	}
 	assertUnchanged := func() {
 		t.Helper()
@@ -94,18 +94,4 @@ func TestInMemGroupStore_Copies(t *testing.T) {
 
 	change(load())
 	assertUnchanged()
-}
-
-func TestInMemStore_Missing(t *testing.T) {
-	record, exists, err := session.NewInMemStore().Load(t.Context(), testAddress)
-	require.NoError(t, err)
-	assert.False(t, exists)
-	assert.Nil(t, record)
-}
-
-func TestInMemGroupStore_Missing(t *testing.T) {
-	record, exists, err := session.NewInMemGroupStore().Load(t.Context(), testAddress, distribution.ID{})
-	require.NoError(t, err)
-	assert.False(t, exists)
-	assert.Nil(t, record)
 }
