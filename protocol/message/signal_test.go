@@ -2,6 +2,7 @@ package message
 
 import (
 	"crypto/rand"
+	"fmt"
 	"io"
 	"testing"
 
@@ -12,7 +13,8 @@ import (
 	"github.com/RTann/libsignal-go/protocol/identity"
 )
 
-func testSignalMsg(t *testing.T) *Signal {
+func testSignalMsg(t testing.TB) *Signal {
+	t.Helper()
 	random := rand.Reader
 
 	macKey := make([]byte, 32)
@@ -59,4 +61,34 @@ func TestSignal(t *testing.T) {
 	msg2, err := NewSignalFromBytes(msg1.Bytes())
 	assert.NoError(t, err)
 	assertSignalEquals(t, msg1, msg2.(*Signal))
+}
+
+// shortSignalMsgs returns one message of each length too short to hold a version and a MAC.
+func shortSignalMsgs() [][]byte {
+	msgs := [][]byte{{}}
+	for n := 1; n <= macSize; n++ {
+		msg := make([]byte, n)
+		msg[0] = CiphertextVersion<<4 | CiphertextVersion
+		msgs = append(msgs, msg)
+	}
+	return msgs
+}
+
+func TestNewSignalFromBytes_TooShort(t *testing.T) {
+	for _, msg := range shortSignalMsgs() {
+		t.Run(fmt.Sprintf("%d bytes", len(msg)), func(t *testing.T) {
+			_, err := NewSignalFromBytes(msg)
+			assert.ErrorContains(t, err, "message too short")
+		})
+	}
+}
+
+func FuzzNewSignalFromBytes(f *testing.F) {
+	f.Add(testSignalMsg(f).Bytes())
+	for _, msg := range shortSignalMsgs() {
+		f.Add(msg)
+	}
+	f.Fuzz(func(_ *testing.T, data []byte) {
+		_, _ = NewSignalFromBytes(data)
+	})
 }

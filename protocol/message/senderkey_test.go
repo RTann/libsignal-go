@@ -11,11 +11,12 @@ import (
 	"github.com/RTann/libsignal-go/protocol/distribution"
 )
 
-func TestSenderKey(t *testing.T) {
+func testSenderKeyMsg(t testing.TB) *SenderKey {
+	t.Helper()
 	signatureKeyPair, err := curve.GenerateKeyPair(rand.Reader)
 	require.NoError(t, err)
 
-	senderKey1, err := NewSenderKey(rand.Reader, SenderKeyConfig{
+	senderKey, err := NewSenderKey(rand.Reader, SenderKeyConfig{
 		Version:      SenderKeyVersion,
 		DistID:       distribution.MustParse("d1d1d1d1-7000-11eb-b32a-33b8a8a487a6"),
 		ChainID:      42,
@@ -23,10 +24,16 @@ func TestSenderKey(t *testing.T) {
 		Ciphertext:   []byte{1, 2, 3},
 		SignatureKey: signatureKeyPair.PrivateKey(),
 	})
-	assert.NoError(t, err)
+	require.NoError(t, err)
+
+	return senderKey
+}
+
+func TestSenderKey(t *testing.T) {
+	senderKey1 := testSenderKeyMsg(t)
 
 	senderKey2, err := NewSenderKeyFromBytes(senderKey1.Bytes())
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	assert.Equal(t, senderKey1.version, senderKey2.version)
 	assert.Equal(t, senderKey1.distID, senderKey2.distID)
@@ -34,4 +41,31 @@ func TestSenderKey(t *testing.T) {
 	assert.Equal(t, senderKey1.iteration, senderKey2.iteration)
 	assert.Equal(t, senderKey1.ciphertext, senderKey2.ciphertext)
 	assert.Equal(t, senderKey1.serialized, senderKey2.serialized)
+}
+
+func FuzzNewSenderKeyFromBytes(f *testing.F) {
+	f.Add(testSenderKeyMsg(f).Bytes())
+	f.Fuzz(func(_ *testing.T, data []byte) {
+		_, _ = NewSenderKeyFromBytes(data)
+	})
+}
+
+func FuzzNewSenderKeyDistributionFromBytes(f *testing.F) {
+	signingKeyPair, err := curve.GenerateKeyPair(rand.Reader)
+	require.NoError(f, err)
+
+	msg, err := NewSenderKeyDistribution(SenderKeyDistConfig{
+		Version:    SenderKeyVersion,
+		DistID:     distribution.MustParse("d1d1d1d1-7000-11eb-b32a-33b8a8a487a6"),
+		ChainID:    42,
+		Iteration:  7,
+		ChainKey:   make([]byte, 32),
+		SigningKey: signingKeyPair.PublicKey(),
+	})
+	require.NoError(f, err)
+
+	f.Add(msg.Bytes())
+	f.Fuzz(func(_ *testing.T, data []byte) {
+		_, _ = NewSenderKeyDistributionFromBytes(data)
+	})
 }
