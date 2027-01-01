@@ -1,7 +1,6 @@
 package message
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -38,7 +37,8 @@ type SenderKeyConfig struct {
 }
 
 func NewSenderKey(random io.Reader, cfg SenderKeyConfig) (*SenderKey, error) {
-	message, err := proto.Marshal(&v1.SenderKeyMessage{
+	versionPrefix := ((cfg.Version & 0xF) << 4) | SenderKeyVersion
+	serialized, err := proto.MarshalOptions{}.MarshalAppend([]byte{versionPrefix}, &v1.SenderKeyMessage{
 		DistributionUuid: []byte(cfg.DistID.String()),
 		ChainId:          &cfg.ChainID,
 		Iteration:        &cfg.Iteration,
@@ -48,17 +48,11 @@ func NewSenderKey(random io.Reader, cfg SenderKeyConfig) (*SenderKey, error) {
 		return nil, err
 	}
 
-	versionPrefix := ((cfg.Version & 0xF) << 4) | SenderKeyVersion
-
-	serialized := bytes.NewBuffer(make([]byte, 0, 1+len(message)+curve.SignatureSize))
-	serialized.WriteByte(versionPrefix)
-	serialized.Write(message)
-
-	signature, err := cfg.SignatureKey.Sign(random, serialized.Bytes())
+	signature, err := cfg.SignatureKey.Sign(random, serialized)
 	if err != nil {
 		return nil, err
 	}
-	serialized.Write(signature)
+	serialized = append(serialized, signature...)
 
 	return &SenderKey{
 		version:    SenderKeyVersion,
@@ -66,7 +60,7 @@ func NewSenderKey(random io.Reader, cfg SenderKeyConfig) (*SenderKey, error) {
 		chainID:    cfg.ChainID,
 		iteration:  cfg.Iteration,
 		ciphertext: cfg.Ciphertext,
-		serialized: serialized.Bytes(),
+		serialized: serialized,
 	}, nil
 }
 
@@ -160,7 +154,8 @@ type SenderKeyDistConfig struct {
 }
 
 func NewSenderKeyDistribution(cfg SenderKeyDistConfig) (*SenderKeyDistribution, error) {
-	message, err := proto.Marshal(&v1.SenderKeyDistributionMessage{
+	versionPrefix := ((cfg.Version & 0xF) << 4) | SenderKeyVersion
+	serialized, err := proto.MarshalOptions{}.MarshalAppend([]byte{versionPrefix}, &v1.SenderKeyDistributionMessage{
 		DistributionUuid: []byte(cfg.DistID.String()),
 		ChainId:          &cfg.ChainID,
 		Iteration:        &cfg.Iteration,
@@ -171,12 +166,6 @@ func NewSenderKeyDistribution(cfg SenderKeyDistConfig) (*SenderKeyDistribution, 
 		return nil, err
 	}
 
-	versionPrefix := ((cfg.Version & 0xF) << 4) | SenderKeyVersion
-
-	serialized := bytes.NewBuffer(make([]byte, 0, 1+len(message)))
-	serialized.WriteByte(versionPrefix)
-	serialized.Write(message)
-
 	return &SenderKeyDistribution{
 		version:    cfg.Version,
 		distID:     cfg.DistID,
@@ -184,7 +173,7 @@ func NewSenderKeyDistribution(cfg SenderKeyDistConfig) (*SenderKeyDistribution, 
 		iteration:  cfg.Iteration,
 		chainKey:   cfg.ChainKey,
 		signingKey: cfg.SigningKey,
-		serialized: serialized.Bytes(),
+		serialized: serialized,
 	}, nil
 }
 
