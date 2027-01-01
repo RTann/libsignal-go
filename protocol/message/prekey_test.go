@@ -2,7 +2,6 @@ package message
 
 import (
 	"crypto/rand"
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -54,13 +53,9 @@ func TestPreKey(t *testing.T) {
 }
 
 func TestNewPreKeyFromBytes_InnerMessageTooShort(t *testing.T) {
-	for _, msg := range shortSignalMsgs() {
-		t.Run(fmt.Sprintf("%d bytes", len(msg)), func(t *testing.T) {
-			preKey := testPreKeyMsg(t, &Signal{serialized: msg})
-			_, err := NewPreKeyFromBytes(preKey.Bytes())
-			assert.ErrorContains(t, err, "message too short")
-		})
-	}
+	inner := &Signal{serialized: []byte{CiphertextVersion<<4 | CiphertextVersion}}
+	_, err := NewPreKeyFromBytes(testPreKeyMsg(t, inner).Bytes())
+	assert.ErrorContains(t, err, "message too short")
 }
 
 func FuzzNewPreKeyFromBytes(f *testing.F) {

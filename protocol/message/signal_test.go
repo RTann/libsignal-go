@@ -65,11 +65,11 @@ func TestSignal(t *testing.T) {
 
 // shortSignalMsgs returns one message of each length too short to hold a version and a MAC.
 func shortSignalMsgs() [][]byte {
-	msgs := [][]byte{{}}
-	for n := 1; n <= macSize; n++ {
-		msg := make([]byte, n)
-		msg[0] = CiphertextVersion<<4 | CiphertextVersion
-		msgs = append(msgs, msg)
+	full := make([]byte, 1+macSize)
+	full[0] = CiphertextVersion<<4 | CiphertextVersion
+	var msgs [][]byte
+	for n := range full {
+		msgs = append(msgs, full[:n])
 	}
 	return msgs
 }
