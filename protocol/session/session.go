@@ -29,10 +29,9 @@ type Session struct {
 	IdentityKeyStore  identity.Store
 }
 
-// newStateFromPreKey derives the session "Alice" started by sending the pre-key message to "Bob".
+// newStateFromPreKey returns "Bob"'s state for the session "Alice" started with the pre-key message.
 //
-// The message is unverified until it decrypts with the returned state,
-// so nothing is saved nor deleted here.
+// It changes no stores, because the message is unverified until it decrypts with the returned state.
 func (s *Session) newStateFromPreKey(ctx context.Context, message *message.PreKey) (*State, error) {
 	var ourSignedPreKeyPair *curve.KeyPair
 	ourSignedPreKeyRecord, exists, err := s.SignedPreKeyStore.Load(ctx, message.SignedPreKeyID())

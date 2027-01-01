@@ -9,8 +9,7 @@ import (
 
 // Store defines a session store.
 //
-// Load must return a copy of the stored record, and Store must save a copy of the given one.
-// Callers may modify a record and then drop it without storing it.
+// Load and Store must copy the record, because callers may change theirs without storing it.
 type Store interface {
 	Load(ctx context.Context, address address.Address) (*Record, bool, error)
 	Store(ctx context.Context, address address.Address, record *Record) error
@@ -18,7 +17,7 @@ type Store interface {
 
 // GroupStore defines a group session store.
 //
-// It must copy records in the same way as Store.
+// Load and Store must copy the record, as in [Store].
 type GroupStore interface {
 	Load(ctx context.Context, sender address.Address, distributionID distribution.ID) (*GroupRecord, bool, error)
 	Store(ctx context.Context, sender address.Address, distributionID distribution.ID, record *GroupRecord) error

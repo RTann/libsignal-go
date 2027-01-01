@@ -127,7 +127,7 @@ func (s *Session) EncryptMessage(ctx context.Context, plaintext []byte) (message
 // DecryptMessage decrypts the ciphertext message.
 //
 // A pre-key message that matches no existing session starts a new one.
-// The stores are only changed once the message decrypts.
+// Nothing is saved unless the message decrypts.
 func (s *Session) DecryptMessage(ctx context.Context, random io.Reader, ciphertext message.Ciphertext) ([]byte, error) {
 	switch msg := ciphertext.(type) {
 	case *message.PreKey:

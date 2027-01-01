@@ -43,7 +43,7 @@ func NewRecordBytes(bytes []byte) (*Record, error) {
 
 func (r *Record) clone() *Record {
 	cloned := &Record{
-		// The serialized states are never modified, so only the slice holding them is copied.
+		// Serialized states are never modified, so a shallow copy is enough.
 		previousSessions: slices.Clone(r.previousSessions),
 	}
 	if r.currentSession != nil {
@@ -91,8 +91,8 @@ const (
 	stateCurrent  stateLocation = -1
 )
 
-// findState returns a copy of the state with the given version and base key, and where it is in the record.
-// The state is nil if there is no match.
+// findState returns a copy of the state with the given version and base key, and its location.
+// If there is no match, it returns nil and stateNotFound.
 func (r *Record) findState(version uint32, aliceBaseKey []byte) (*State, stateLocation, error) {
 	matches := func(state *State) bool {
 		return version == state.Version() && subtle.ConstantTimeCompare(aliceBaseKey, state.AliceBaseKey()) == 1
