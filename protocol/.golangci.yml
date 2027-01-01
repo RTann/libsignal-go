@@ -6,6 +6,7 @@ linters:
     - errorlint
     - gosec
     - misspell
+    - nilerr
     - nilnesserr
     - nolintlint
     - testifylint

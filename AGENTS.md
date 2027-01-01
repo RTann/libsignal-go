@@ -16,11 +16,11 @@ The Go module is `protocol/`, not the repo root. Run every `go` command from the
 
 ## Commands
 
-`brew bundle` installs `just`, `buf` and `golangci-lint`. Run `just` to list the recipes. They work from any directory in the repo:
+From the repo root, `brew bundle` installs `just`, `buf` and `golangci-lint`. Run `just` to list the recipes, which work from any directory in the repo:
 
 ```bash
 just test         # seconds; use while iterating
-just test-race    # over a minute, mostly ./tests; run before calling work done
+just test-race    # about a minute, mostly ./tests; run before calling work done
 just fmt          # apply go fix and go fmt
 just check        # formatting, go fix, go vet, golangci-lint and go.mod; changes nothing
 just generate     # regenerate the protobuf and stringer code

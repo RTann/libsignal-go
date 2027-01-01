@@ -3,4 +3,4 @@ clean: true
 plugins:
   - local: ["go", "tool", "protoc-gen-go"]
     out: generated
-    opt: module=github.com/RTann/libsignal-go/protocol/generated
+    opt: paths=source_relative

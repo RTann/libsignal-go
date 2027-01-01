@@ -18,7 +18,7 @@ Install Go and [Homebrew](https://brew.sh), then install the other tools:
 brew bundle
 ```
 
-Run `just` to list the available commands. Before opening a PR, run `just fmt`, `just check` and `just test-race`. After changing a `.proto` file, run `just generate`.
+Run `just` to list the available commands. Before opening a PR, run `just fmt`, `just check` and `just test-race`. After changing a `.proto` file or the `CiphertextType` constants, run `just generate`.
 
 ## Roadmap
 

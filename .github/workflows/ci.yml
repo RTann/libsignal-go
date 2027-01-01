@@ -33,4 +33,4 @@ jobs:
           git add --intent-to-add .
           git diff --exit-code
       - name: Test
-        run: just test-race -v
+        run: just test-race -v -count=1
