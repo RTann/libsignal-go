@@ -64,7 +64,12 @@ Prefer the best current approach over what the repo already does. Older code and
 
 ## Rules for protocol and crypto code
 
-- **Match upstream.** Check behavior against the libsignal source or the [Signal specs](https://signal.org/docs/), and link the source in the PR. Tests that only talk to this library can't catch an incompatibility, so use known test vectors where they exist.
+- **Match upstream.** The goal is parity with the current `main` of [libsignal](https://github.com/signalapp/libsignal), in both behavior and public API.
+  - Read upstream's code before changing protocol behavior. In the PR, link the lines you relied on at a specific commit.
+  - When upstream's code and the [Signal specs](https://signal.org/docs/) disagree, follow the code. The specs can lag behind it.
+  - Before adding, changing or removing an exported name, check whether upstream exposes it to callers: it is `pub`, not `pub(crate)`, and reachable from the crate's `lib.rs`. Explain any difference in the PR.
+  - Differing on purpose is fine when ours is better. Say why in a code comment that links the upstream line at a specific commit.
+- **Use known test vectors where they exist.** Tests that only talk to this library can't catch an incompatibility.
 - **Check every error.** `golangci-lint` catches most dropped errors, but not one assigned to `_`. A dropped error here can make a failed decryption look like a success.
 - **Test the failure path.** Cover bad MACs, bad signatures, duplicate messages and untrusted identities, not only the round trip.
 - **Compare secrets and MACs in constant time**, with `hmac.Equal` or `crypto/subtle`.
